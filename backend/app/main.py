@@ -19,6 +19,7 @@ from app.api.routes.groups import router as groups_router
 from app.api.routes.health import router as health_router
 from app.api.routes.mailbox import router as mailbox_router
 from app.api.routes.recommendations import router as recommendations_router
+from app.api.routes.reports import router as reports_router
 from app.api.routes.rules import router as rules_router
 from app.core.config import Settings, get_settings
 from app.core.csrf import CsrfOriginMiddleware
@@ -158,6 +159,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(mailbox_router)
     app.include_router(groups_router)
     app.include_router(recommendations_router)
+    app.include_router(reports_router)
     app.include_router(rules_router)
     app.include_router(audit_router)
 

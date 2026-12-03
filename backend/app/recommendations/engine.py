@@ -84,8 +84,15 @@ def recommend(
     if is_important:
         outcome.reason("gmail_important", "Gmail marks this message as important.")
         return _finalize(outcome)
-    if classification_category in (EmailCategory.RECEIPT.value, EmailCategory.INVOICE.value):
-        outcome.reason("financial_document", "Looks like a receipt/invoice - kept by default.")
+    if classification_category in (
+        EmailCategory.RECEIPT.value,
+        EmailCategory.INVOICE.value,
+        EmailCategory.IMPORTANT.value,
+    ):
+        outcome.reason(
+            "protected_category",
+            "Looks like a receipt, invoice, or security alert - kept by default.",
+        )
         return _finalize(outcome)
 
     # -- cleanup candidacy ---------------------------------------------------

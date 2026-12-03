@@ -20,3 +20,4 @@ google-auth-httplib2>=0.1.0
 
 cryptography>=42      # Fernet encryption for OAuth tokens at rest
 httpx>=0.27           # outbound HTTP (AI provider, Google token endpoint)
+reportlab>=4.2        # server-side PDF analysis report generation

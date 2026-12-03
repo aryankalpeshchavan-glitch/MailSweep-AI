@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from app.gmail.models import GmailMessageMeta
 
-CLASSIFIER_VERSION = "deterministic-v1"
+CLASSIFIER_VERSION = "deterministic-v2"
 
 _PROMOTIONAL_TERMS = (
     "% off", "sale", "deals", "discount", "coupon", "flash sale",
@@ -20,11 +20,17 @@ _PROMOTIONAL_TERMS = (
     "last chance", "save big", "clearance",
 )
 _NEWSLETTER_TERMS = ("newsletter", "digest", "weekly roundup", "this week at", "monthly recap")
-_FINANCIAL_TERMS = (
-    "invoice", "receipt", "payment", "order confirmation", "billing",
-    "statement", "tax document", "purchase",
+_INVOICE_TERMS = ("invoice", "billing", "statement", "tax document", "bill due", "payment due")
+_RECEIPT_TERMS = ("receipt", "order confirmation", "purchase", "payment received")
+_FINANCIAL_TERMS = _INVOICE_TERMS + _RECEIPT_TERMS + ("payment",)
+_SECURITY_IMPORTANT_TERMS = (
+    "verification code", "one-time password", "two-factor", "2fa",
+    "security alert", "password reset", "sign-in attempt", "login alert",
+    "account suspended",
 )
 _NO_REPLY_LOCAL_PARTS = ("no-reply", "noreply", "donotreply", "no_reply")
+_NEWSLETTER_LOCAL_PARTS = ("newsletter", "digest", "editorial")
+_PROMO_LOCAL_PARTS = ("marketing", "promo", "promotions", "deals", "offers")
 
 #: Baseline (category, confidence) when Gmail's own category label is present.
 _GMAIL_CATEGORY_MAP = {
@@ -42,6 +48,7 @@ _CATEGORY_RISK = {
     "AUTOMATED_NOTIFICATION": "MEDIUM",
     "RECEIPT": "HIGH",
     "INVOICE": "HIGH",
+    "IMPORTANT": "HIGH",
     "PERSONAL": "HIGH",
     "PROFESSIONAL": "MEDIUM",
     "UNCERTAIN": "MEDIUM",
@@ -109,17 +116,43 @@ def _apply_subject_heuristics(meta: GmailMessageMeta, result: ClassificationResu
     subject = _subject_lower(meta)
     if not subject:
         return
-    if any(term in subject for term in _NEWSLETTER_TERMS):
-        _set(result, "NEWSLETTER", 0.80, "subject_newsletter_terms", "Looks like a newsletter.")
-    elif any(term in subject for term in _FINANCIAL_TERMS):
+    if any(term in subject for term in _SECURITY_IMPORTANT_TERMS):
+        _set(
+            result,
+            "IMPORTANT",
+            0.88,
+            "subject_security_terms",
+            "Security or account verification alert.",
+        )
+    elif any(term in subject for term in _INVOICE_TERMS):
+        _set(result, "INVOICE", 0.82, "subject_invoice_terms", "References invoices/billing.")
+    elif any(term in subject for term in _RECEIPT_TERMS) or "payment" in subject:
         _set(result, "RECEIPT", 0.80, "subject_financial_terms", "References receipts/payments.")
+    elif any(term in subject for term in _NEWSLETTER_TERMS):
+        _set(result, "NEWSLETTER", 0.80, "subject_newsletter_terms", "Looks like a newsletter.")
     elif any(term in subject for term in _PROMOTIONAL_TERMS):
         _set(result, "PROMOTIONAL", 0.70, "subject_promotional_terms", "Promotional language.")
 
 
 def _apply_sender_heuristics(meta: GmailMessageMeta, result: ClassificationResult) -> None:
-    local_part = (meta.sender_email or "").split("@")[0]
-    if any(marker in local_part for marker in _NO_REPLY_LOCAL_PARTS):
+    local_part = ((meta.sender_email or "").split("@")[0]).lower()
+    if any(marker in local_part for marker in _NEWSLETTER_LOCAL_PARTS):
+        _set(
+            result,
+            "NEWSLETTER",
+            max(result.confidence, 0.70),
+            "newsletter_sender",
+            "Sent from a newsletter/digest address.",
+        )
+    elif any(marker in local_part for marker in _PROMO_LOCAL_PARTS):
+        _set(
+            result,
+            "PROMOTIONAL",
+            max(result.confidence, 0.70),
+            "promotional_sender",
+            "Sent from a marketing/promotions address.",
+        )
+    elif any(marker in local_part for marker in _NO_REPLY_LOCAL_PARTS):
         _set(
             result,
             "AUTOMATED_NOTIFICATION",
@@ -147,6 +180,12 @@ def _apply_financial_risk(meta: GmailMessageMeta, result: ClassificationResult) 
     if any(term in subject for term in _FINANCIAL_TERMS):
         result.risk = "HIGH"
         result.add_reason("financial_keyword", "Mentions financial documents - treat as sensitive.")
+    elif any(term in subject for term in _SECURITY_IMPORTANT_TERMS):
+        result.risk = "HIGH"
+        result.add_reason(
+            "security_keyword",
+            "Mentions account security or verification - treat as sensitive.",
+        )
 
 
 def _apply_default_fallback(meta: GmailMessageMeta, result: ClassificationResult) -> None:
