@@ -34,18 +34,25 @@ export function RecommendationsPage() {
       return next;
     });
 
+  const [draftPlanId, setDraftPlanId] = useState<string | null>(null);
+
   const preview = useMutation({
     mutationFn: createPlanPreview,
+    onSuccess: (plan) => setDraftPlanId(plan.id),
     onError: () => setSelected(new Set()),
   });
 
   const approve = useMutation({
     mutationFn: (planId: string) => approvePlan(planId),
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: ["recommendations"] }),
+    onSuccess: () => {
+      setDraftPlanId(null);
+      setSelected(new Set());
+      void queryClient.invalidateQueries({ queryKey: ["recommendations"] });
+      void queryClient.invalidateQueries({ queryKey: ["plans"] });
+    },
   });
 
-    const error = (preview.error ?? approve.error) as ApiError | null;
+  const error = (preview.error ?? approve.error) as ApiError | null;
   const items = useMemo(() => data?.items ?? [], [data?.items]);
   const byCategory = useMemo(() => groupByCategory(items), [items]);
   const selectedItems = useMemo(
@@ -55,17 +62,23 @@ export function RecommendationsPage() {
   const selectedCount = selected.size;
   const totalCount = data?.total ?? 0;
 
-  const handleApprove = async () => {
+  const handleCreatePreview = async () => {
     if (!selectedCount) return;
-    const plan = await preview.mutateAsync({
+    await preview.mutateAsync({
       recommendation_ids: Array.from(selected),
       idempotency_key: crypto.randomUUID(),
     });
-    await approve.mutateAsync(plan.id);
-    setSelected(new Set());
   };
 
-  const handleClear = () => setSelected(new Set());
+  const handleConfirmApprove = async () => {
+    if (!draftPlanId) return;
+    await approve.mutateAsync(draftPlanId);
+  };
+
+  const handleClear = () => {
+    setDraftPlanId(null);
+    setSelected(new Set());
+  };
 
 
 
@@ -160,10 +173,12 @@ export function RecommendationsPage() {
             <ApprovalBar
               selectedCount={selectedCount}
               selectedItems={selectedItems}
+              draftPlanId={draftPlanId}
               previewPending={preview.isPending}
               approvePending={approve.isPending}
               error={error}
-              onApprove={handleApprove}
+              onCreatePreview={handleCreatePreview}
+              onConfirmApprove={handleConfirmApprove}
               onClear={handleClear}
               totalCount={totalCount}
             />
@@ -259,19 +274,23 @@ function CategoryCounts({
 function ApprovalBar({
   selectedCount,
   selectedItems,
+  draftPlanId,
   previewPending,
   approvePending,
   error,
-  onApprove,
+  onCreatePreview,
+  onConfirmApprove,
   onClear,
   totalCount,
 }: {
   selectedCount: number;
   selectedItems: RecommendationListItem[];
+  draftPlanId: string | null;
   previewPending: boolean;
   approvePending: boolean;
   error: ApiError | null;
-  onApprove: () => void;
+  onCreatePreview: () => void;
+  onConfirmApprove: () => void;
   onClear: () => void;
   totalCount: number;
 }) {
@@ -314,17 +333,23 @@ function ApprovalBar({
         />
       </div>
       <div className="flex items-center gap-3">
-        <button
-          className="btn btn-amber"
-          disabled={isProcessing || !selectedCount}
-          onClick={onApprove}
-        >
-          {isProcessing
-            ? approvePending
-              ? "Dispatching..."
-              : "Creating preview..."
-            : "Approve cleanup"}
-        </button>
+        {!draftPlanId ? (
+          <button
+            className="btn btn-primary"
+            disabled={isProcessing || !selectedCount}
+            onClick={onCreatePreview}
+          >
+            {previewPending ? "Creating preview..." : "Create cleanup preview"}
+          </button>
+        ) : (
+          <button
+            className="btn btn-amber"
+            disabled={isProcessing}
+            onClick={onConfirmApprove}
+          >
+            {approvePending ? "Dispatching..." : "Confirm & Move to Trash"}
+          </button>
+        )}
         <button
           className="btn btn-secondary"
           disabled={isProcessing}
@@ -393,11 +418,14 @@ function RecommendationRow({
           </div>
           {item.reasons && item.reasons.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
-              {item.reasons.slice(0, 3).map((r, i) => (
-                <span key={i} className="chip chip-sm" title={r}>
-                  {r}
-                </span>
-              ))}
+              {item.reasons.slice(0, 3).map((r, i) => {
+                const label = typeof r === "string" ? r : r.detail;
+                return (
+                  <span key={i} className="chip chip-sm" title={label}>
+                    {label}
+                  </span>
+                );
+              })}
             </div>
           )}
           <div className="flex items-center gap-4">

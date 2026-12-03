@@ -91,7 +91,7 @@ def logout(
     if raw_token:
         revoke_session(db, raw_token)
     response = Response(status_code=204)
-    clear_session_cookie(response)
+    clear_session_cookie(response, settings=request.app.state.settings)
     return response
 
 

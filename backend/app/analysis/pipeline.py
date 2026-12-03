@@ -71,7 +71,16 @@ def run_mailbox_analysis(
         job.messages_total = len(message_ids)
         db.commit()
 
-        metas = _fetch_metadata(gmail, message_ids, job, db)
+        metas, skipped_count = _fetch_metadata(
+            gmail,
+            message_ids,
+            job,
+            db,
+            concurrency=max(1, min(getattr(settings, "GMAIL_FETCH_CONCURRENCY", 8), 16)),
+        )
+        job.messages_retrieved = len(metas)
+        job.messages_skipped = skipped_count
+        db.commit()
         if _is_cancelled(db, job_pk):
             return
 
@@ -80,6 +89,8 @@ def run_mailbox_analysis(
             db, mailbox.id, metas, ai_classifier,
             ai_budget=getattr(settings, "AI_MAX_MESSAGES_PER_JOB", 0),
         )
+        job.messages_classified = len(stored)
+        db.commit()
         if _is_cancelled(db, job_pk):
             return
 
@@ -103,7 +114,13 @@ def run_mailbox_analysis(
         record_event(
             db, event_type=AuditEvent.ANALYSIS_COMPLETED, user_id=job.user_id,
             object_type="mailbox", object_id=str(mailbox.id),
-            detail={"messages": len(stored)},
+            detail={
+                "discovered": len(message_ids),
+                "retrieved": len(metas),
+                "skipped": skipped_count,
+                "classified": len(stored),
+                "messages": len(stored),
+            },
         )
         record_event(
             db, event_type=AuditEvent.RECOMMENDATIONS_GENERATED, user_id=job.user_id,
@@ -164,27 +181,43 @@ def _is_cancelled(db: Session, job_pk) -> bool:
     return False
 
 
-def _fetch_metadata(gmail, message_ids, job, db) -> list:
+_FETCH_CHUNK_SIZE = 500
+_IN_CLAUSE_CHUNK = 500
+
+
+def _chunks(items: list, size: int):
+    for start in range(0, len(items), size):
+        yield items[start : start + size]
+
+
+def _fetch_metadata(
+    gmail, message_ids, job, db, *, concurrency: int = 8
+) -> tuple[list, int]:
     """Bounded-concurrency metadata fetch; individual failures are skipped."""
     metas: list = []
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        futures = {pool.submit(gmail.get_metadata, mid): mid for mid in message_ids}
-        for index, future in enumerate(as_completed(futures), start=1):
-            gmail_id = futures[future]
-            try:
-                metas.append(future.result())
-            except Exception as exc:  # noqa: BLE001 - skip and continue
-                logger.warning(
-                    "metadata fetch failed",
-                    extra={"event": "metadata_fetch_failed", "gmail_message_id": gmail_id,
-                           "error_type": type(exc).__name__},
-                )
-            if index % _BATCH_SIZE == 0:
-                job.messages_processed = index
-                db.commit()
-    job.messages_processed = len(message_ids)
+    skipped = 0
+    processed = 0
+    with ThreadPoolExecutor(max_workers=concurrency) as pool:
+        for batch in _chunks(list(message_ids), _FETCH_CHUNK_SIZE):
+            futures = {pool.submit(gmail.get_metadata, mid): mid for mid in batch}
+            for future in as_completed(futures):
+                processed += 1
+                gmail_id = futures[future]
+                try:
+                    metas.append(future.result())
+                except Exception as exc:  # noqa: BLE001 - skip and continue
+                    skipped += 1
+                    logger.warning(
+                        "metadata fetch failed",
+                        extra={"event": "metadata_fetch_failed", "gmail_message_id": gmail_id,
+                               "error_type": type(exc).__name__},
+                    )
+                if processed % _BATCH_SIZE == 0:
+                    job.messages_processed = processed
+                    db.commit()
+    job.messages_processed = processed
     db.commit()
-    return metas
+    return metas, skipped
 
 
 def _upsert_messages_and_classifications(
@@ -192,15 +225,17 @@ def _upsert_messages_and_classifications(
 ) -> dict:
     """Insert/update EmailMessage rows + their deterministic classifications."""
     gmail_ids = [m.gmail_id for m in metas]
-    existing = {
-        row.gmail_message_id: row
-        for row in db.query(EmailMessage)
-        .filter(
-            EmailMessage.mailbox_id == mailbox_id,
-            EmailMessage.gmail_message_id.in_(gmail_ids),
-        )
-        .all()
-    }
+    existing: dict[str, EmailMessage] = {}
+    for id_chunk in _chunks(gmail_ids, _IN_CLAUSE_CHUNK):
+        for row in (
+            db.query(EmailMessage)
+            .filter(
+                EmailMessage.mailbox_id == mailbox_id,
+                EmailMessage.gmail_message_id.in_(id_chunk),
+            )
+            .all()
+        ):
+            existing[row.gmail_message_id] = row
 
     stored: dict[str, EmailMessage] = {}
     meta_by_id = {m.gmail_id: m for m in metas}
@@ -226,6 +261,16 @@ def _upsert_messages_and_classifications(
 
     db.flush()
 
+    message_pks = [row.id for row in stored.values()]
+    existing_classifications: dict[uuid.UUID, Classification] = {}
+    for pk_chunk in _chunks(message_pks, _IN_CLAUSE_CHUNK):
+        for cls_row in (
+            db.query(Classification)
+            .filter(Classification.message_id.in_(pk_chunk))
+            .all()
+        ):
+            existing_classifications[cls_row.message_id] = cls_row
+
     remaining_ai_calls = ai_budget
     for gmail_id, row in stored.items():
         meta = meta_by_id[gmail_id]
@@ -239,7 +284,7 @@ def _upsert_messages_and_classifications(
             )
             if ai_reasoning is not None:
                 remaining_ai_calls -= 1
-        classification = db.query(Classification).filter_by(message_id=row.id).one_or_none()
+        classification = existing_classifications.get(row.id)
         if classification is None:
             classification = Classification(message_id=row.id)
             db.add(classification)
@@ -327,6 +372,16 @@ def _recommend_all(db: Session, mailbox: Mailbox, messages: list, settings: Sett
         for r in rules
     ]
 
+    message_pks = [m.id for m in messages]
+    existing_recs: dict[uuid.UUID, Recommendation] = {}
+    for pk_chunk in _chunks(message_pks, _IN_CLAUSE_CHUNK):
+        for rec in (
+            db.query(Recommendation)
+            .filter(Recommendation.message_id.in_(pk_chunk))
+            .all()
+        ):
+            existing_recs[rec.message_id] = rec
+
     counts: dict[str, int] = {}
     now = utcnow()
     for message in messages:
@@ -357,9 +412,7 @@ def _recommend_all(db: Session, mailbox: Mailbox, messages: list, settings: Sett
             now=now,
         )
 
-        recommendation = (
-            db.query(Recommendation).filter_by(message_id=message.id).one_or_none()
-        )
+        recommendation = existing_recs.get(message.id)
         if recommendation is None:
             recommendation = Recommendation(message_id=message.id, mailbox_id=mailbox.id)
             db.add(recommendation)

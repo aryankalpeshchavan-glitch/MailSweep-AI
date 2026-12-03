@@ -55,7 +55,7 @@ export function AnalysisApprovalPage() {
   });
 
   const poll = useAnalysisJobPoll(jobId, Boolean(jobId));
-  const plansQuery = usePlans("APPROVED"); // plans awaiting execution or done
+  const plansQuery = usePlans(); // all cleanup plans (pending, approved, executing, completed)
 
   // Invalidate plans when an analysis job completes
   useEffect(() => {
@@ -292,7 +292,9 @@ function PlanCard({ plan }: PlanCardProps) {
   const statusTone =
     plan.status === "COMPLETED"
       ? "text-data-blue"
-      : plan.status === "FAILED" || plan.status === "CANCELED"
+      : plan.status === "FAILED" ||
+          plan.status === "CANCELLED" ||
+          plan.status === "COMPLETED_WITH_FAILURES"
         ? "text-safety-amber"
         : "text-neutral-white";
 
@@ -348,7 +350,7 @@ function PlanCard({ plan }: PlanCardProps) {
 
       {/* Actions */}
       <div className="mt-4 flex items-center gap-3">
-        {plan.status === "APPROVED" || plan.status === "EXECUTING" ? (
+        {plan.status === "PENDING_APPROVAL" ? (
           <button
             className="btn btn-amber"
             onClick={handleCancel}

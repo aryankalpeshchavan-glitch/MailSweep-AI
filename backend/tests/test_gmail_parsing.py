@@ -109,3 +109,39 @@ def test_age_and_retention_cutoff_math():
     cutoff = retention_cutoff(5, now=now)
     assert (now - cutoff).days >= 365 * 5 - 1  # leap-year tolerance window
     assert cutoff.tzinfo is not None
+
+
+def test_meta_from_api_payload_handles_lowercase_headers_and_parts():
+    payload = {
+        "id": "gm-456",
+        "threadId": "th-10",
+        "labelIds": ["INBOX"],
+        "payload": {
+            "headers": [
+                {"name": "from", "value": "Billing <billing@vendor.example>"},
+                {"name": "subject", "value": "Monthly Invoice"},
+                {"name": "date", "value": "Tue, 02 Jan 2024 12:00:00 +0000"},
+                {"name": "list-unsubscribe", "value": "<https://vendor.example/unsub>"},
+            ],
+            "parts": [
+                {"mimeType": "text/plain", "filename": ""},
+                {
+                    "mimeType": "multipart/mixed",
+                    "parts": [
+                        {
+                            "mimeType": "application/pdf",
+                            "filename": "statement.pdf",
+                            "body": {"attachmentId": "att-1"},
+                        }
+                    ],
+                },
+            ],
+        },
+    }
+    meta = meta_from_api_payload(payload)
+    assert meta.sender_email == "billing@vendor.example"
+    assert meta.subject == "Monthly Invoice"
+    assert meta.has_list_unsubscribe is True
+    assert meta.has_attachments is True
+    assert meta.attachment_count == 1
+

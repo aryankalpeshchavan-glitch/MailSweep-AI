@@ -134,11 +134,12 @@ def get_plan(
 )
 def post_approve(
     plan_id: uuid.UUID,
+    request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict:
     plan = approve_plan(db, user=user, plan_id=str(plan_id))
-    task_ref = dispatch_cleanup(str(plan.id))
+    task_ref = dispatch_cleanup(str(plan.id), settings=request.app.state.settings)
     return {
         "id": str(plan.id),
         "status": str(plan.status),

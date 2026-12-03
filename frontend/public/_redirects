@@ -1,2 +1,2 @@
-/api/*  https://mailsweep-backend-9kdk.onrender.com/:splat  200
+/api/*  https://mailsweep-backend-9kdk.onrender.com/api/:splat  200
 /*      /index.html                                      200

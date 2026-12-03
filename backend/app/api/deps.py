@@ -44,8 +44,9 @@ def set_session_cookie(response, raw_token: str, settings) -> None:
     )
 
 
-def clear_session_cookie(response) -> None:
-    response.delete_cookie(
-        key=SESSION_COOKIE_NAME,
-        path="/",
-    )
+def clear_session_cookie(response, settings=None) -> None:
+    kwargs: dict = {"key": SESSION_COOKIE_NAME, "path": "/"}
+    if settings is not None:
+        kwargs["secure"] = settings.is_production
+        kwargs["samesite"] = "none" if settings.is_production else "lax"
+    response.delete_cookie(**kwargs)

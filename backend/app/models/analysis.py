@@ -34,6 +34,9 @@ class AnalysisJob(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(32), default="QUEUED", index=True)
     messages_total: Mapped[int | None]
     messages_processed: Mapped[int] = mapped_column(Integer, default=0)
+    messages_retrieved: Mapped[int] = mapped_column(Integer, default=0)
+    messages_skipped: Mapped[int] = mapped_column(Integer, default=0)
+    messages_classified: Mapped[int] = mapped_column(Integer, default=0)
 
     error_code: Mapped[str | None] = mapped_column(String(64))
     #: Secret-free human summary; provider payloads never land here.

@@ -134,6 +134,7 @@ class RequestContextMiddleware:
 
         try:
             await self.app(scope, receive, send_wrapper)
+
         finally:
             elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
             logging.getLogger("mailsweep.access").info(

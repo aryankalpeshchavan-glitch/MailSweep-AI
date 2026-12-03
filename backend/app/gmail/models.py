@@ -93,14 +93,36 @@ def epoch_millis_to_datetime(millis: str | int | None) -> datetime | None:
     return datetime.fromtimestamp(seconds, tz=UTC)
 
 
+_METADATA_HEADER_MAP = {h.lower(): h for h in METADATA_HEADERS}
+
+
+def _count_attachment_parts(payload_node: dict | None) -> int:
+    """Count attachment parts recursively in a Gmail message payload."""
+    if not payload_node:
+        return 0
+    count = 0
+    for part in payload_node.get("parts") or []:
+        filename = (part.get("filename") or "").strip()
+        body = part.get("body") or {}
+        if filename or body.get("attachmentId"):
+            count += 1
+        if part.get("parts"):
+            count += _count_attachment_parts(part)
+    return count
+
+
 def meta_from_api_payload(payload: dict) -> GmailMessageMeta:
     """Build :class:`GmailMessageMeta` from a Gmail ``format=metadata`` body."""
     message_id = str(payload.get("id", ""))
+    raw_payload = payload.get("payload") or {}
     headers: dict[str, str] = {}
-    for entry in (payload.get("payload") or {}).get("headers") or []:
+    for entry in raw_payload.get("headers") or []:
         name = entry.get("name")
-        if name in METADATA_HEADERS:
-            headers[name] = entry.get("value") or ""
+        if not name:
+            continue
+        canonical = _METADATA_HEADER_MAP.get(str(name).lower())
+        if canonical:
+            headers[canonical] = entry.get("value") or ""
 
     label_ids = [str(label) for label in payload.get("labelIds") or []]
 
@@ -109,7 +131,8 @@ def meta_from_api_payload(payload: dict) -> GmailMessageMeta:
     if received is None:
         received = epoch_millis_to_datetime(payload.get("internalDate"))
 
-    files = (payload.get("payload") or {}).get("files") or []
+    files = raw_payload.get("files") or []
+    attachment_count = len(files) if files else _count_attachment_parts(raw_payload)
 
     return GmailMessageMeta(
         gmail_id=message_id,
@@ -124,8 +147,8 @@ def meta_from_api_payload(payload: dict) -> GmailMessageMeta:
         is_starred=STARRED_LABEL in label_ids,
         is_important=IMPORTANT_LABEL in label_ids,
         has_list_unsubscribe=bool(headers.get("List-Unsubscribe")),
-        has_attachments=bool(files),
-        attachment_count=len(files),
+        has_attachments=attachment_count > 0,
+        attachment_count=attachment_count,
     )
 
 

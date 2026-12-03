@@ -55,6 +55,9 @@ export interface AnalysisJob {
   status: string;
   messages_total: number | null;
   messages_processed: number | null;
+  messages_retrieved?: number;
+  messages_skipped?: number;
+  messages_classified?: number;
   progress_percent: number | null;
   error_code: string | null;
   error_message: string | null;
@@ -92,6 +95,7 @@ export interface MailboxSummary {
 // ------------------------------------------------------------------- recommendations
 export type RecommendationAction = "MOVE_TO_TRASH" | "REVIEW" | "KEEP";
 export type RiskLevel = "LOW" | "MEDIUM" | "HIGH";
+export type ReasonItem = { code: string; detail: string } | string;
 
 export interface RecommendationListItem {
   id: string;
@@ -102,7 +106,7 @@ export interface RecommendationListItem {
   action: RecommendationAction;
   confidence: number | null;
   risk: RiskLevel;
-  reasons: string[] | null;
+  reasons: ReasonItem[] | null;
   category: string | null;
   is_starred: boolean;
   has_attachments: boolean;
@@ -120,7 +124,7 @@ export interface RecommendationDetail {
   action: RecommendationAction;
   confidence: number | null;
   risk: RiskLevel;
-  reasons: string[] | null;
+  reasons: ReasonItem[] | null;
   contributing_rule_ids: string[] | null;
   status: string;
   message: {
@@ -176,11 +180,12 @@ export interface GroupDetail {
 
 // ------------------------------------------------------------------- cleanup
 export type PlanStatus =
-  | "PREVIEW"
+  | "PENDING_APPROVAL"
   | "APPROVED"
   | "EXECUTING"
   | "COMPLETED"
-  | "CANCELED"
+  | "COMPLETED_WITH_FAILURES"
+  | "CANCELLED"
   | "FAILED";
 
 export interface CleanupPlanItem {

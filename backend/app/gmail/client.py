@@ -16,6 +16,7 @@ The defense here is behavioral and auditable - grep this file: only
 from __future__ import annotations
 
 import logging
+import threading
 from typing import TYPE_CHECKING, Protocol
 
 from google.oauth2.credentials import Credentials
@@ -52,33 +53,51 @@ class GmailClientProtocol(Protocol):
 
 
 class GoogleGmailClient:
-    """Real client bound to one user's access token for its lifetime."""
+    """Real client bound to one user's access token for its lifetime.
+
+    ``googleapiclient`` uses ``httplib2`` under the hood, which is NOT
+    thread-safe. Each worker thread therefore receives its own lazily
+    constructed Discovery resource via ``threading.local()`` and all created
+    resources are closed on :meth:`close`.
+    """
 
     def __init__(self, access_token: str, settings: Settings) -> None:
         self._settings = settings
-        credentials = Credentials(token=access_token, scopes=None)
-        # static_discovery=True ships the schema with the library: no network
-        # round-trip, no discovery-cache files, deterministic behavior.
-        self._service = build(
-            _GMAIL_API_NAME,
-            _GMAIL_API_VERSION,
-            credentials=credentials,
-            static_discovery=True,
-            cache_discovery=False,
-        )
+        self._credentials = Credentials(token=access_token, scopes=None)
+        self._local = threading.local()
+        self._services_lock = threading.Lock()
+        self._services: list = []
+
+    def _get_service(self):
+        service = getattr(self._local, "service", None)
+        if service is None:
+            # static_discovery=True ships the schema with the library: no network
+            # round-trip, no discovery-cache files, deterministic behavior.
+            service = build(
+                _GMAIL_API_NAME,
+                _GMAIL_API_VERSION,
+                credentials=self._credentials,
+                static_discovery=True,
+                cache_discovery=False,
+            )
+            self._local.service = service
+            with self._services_lock:
+                self._services.append(service)
+        return service
 
     # ----------------------------------------------------------------- reads
     def list_message_ids(self, *, page_size: int, max_total: int) -> list[str]:
         """Paginated id listing. Bounded by max_total to cap quota exposure."""
         ids: list[str] = []
-        request = self._service.users().messages().list(
+        service = self._get_service()
+        request = service.users().messages().list(
             userId="me", maxResults=min(page_size, 500)
         )
         while request is not None and len(ids) < max_total:
             response = execute_with_retry(request.execute, operation_name="messages.list")
             ids.extend(str(item["id"]) for item in response.get("messages", []))
             request = (
-                self._service.users().messages().list(
+                service.users().messages().list(
                     userId="me", pageToken=response.get("nextPageToken"),
                     maxResults=min(page_size, 500),
                 )
@@ -89,7 +108,8 @@ class GoogleGmailClient:
 
     def get_metadata(self, message_id: str) -> GmailMessageMeta:
         """Metadata-only fetch. Bodies are never requested (see module docstring)."""
-        request = self._service.users().messages().get(
+        service = self._get_service()
+        request = service.users().messages().get(
             userId="me",
             id=message_id,
             format="metadata",
@@ -101,7 +121,8 @@ class GoogleGmailClient:
     # ---------------------------------------------------------------- writes
     def trash_message(self, message_id: str) -> None:
         """Move ONE message to Trash. The MVP's only destructive verb."""
-        request = self._service.users().messages().trash(userId="me", id=message_id)
+        service = self._get_service()
+        request = service.users().messages().trash(userId="me", id=message_id)
         execute_with_retry(
             request.execute,
             operation_name="messages.trash",
@@ -111,10 +132,14 @@ class GoogleGmailClient:
 
     # --------------------------------------------------------------- cleanup
     def close(self) -> None:
-        try:
-            self._service.close()
-        except Exception:  # noqa: BLE001 - closing must never raise
-            logger.debug("gmail service close raised", exc_info=True)
+        with self._services_lock:
+            services = list(self._services)
+            self._services.clear()
+        for service in services:
+            try:
+                service.close()
+            except Exception:  # noqa: BLE001 - closing must never raise
+                logger.debug("gmail service close raised", exc_info=True)
 
 
 def http_error_status(exc: Exception) -> int | None:
