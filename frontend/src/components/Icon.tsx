@@ -5,6 +5,10 @@ export type IconName =
   | "dashboard"
   | "list"
   | "science"
+  | "description"
+  | "history"
+  | "settings"
+  | "download"
   | "radio_button_checked"
   | "check_circle"
   | "logout"
@@ -15,6 +19,7 @@ export type IconName =
   | "rocket_launch"
   | "priority_high"
   | "shield"
+  | "lock"
   | "menu"
   | "close";
 
@@ -22,6 +27,10 @@ const MAP: Record<IconName, string> = {
   dashboard: "dashboard",
   list: "format_list_bulleted",
   science: "science",
+  description: "description",
+  history: "history",
+  settings: "settings",
+  download: "download",
   radio_button_checked: "radio_button_checked",
   check_circle: "check_circle",
   logout: "logout",
@@ -32,6 +41,7 @@ const MAP: Record<IconName, string> = {
   rocket_launch: "rocket_launch",
   priority_high: "priority_high",
   shield: "shield",
+  lock: "lock",
   menu: "menu",
   close: "close",
 };
@@ -45,7 +55,6 @@ export function Icon({
   className?: string;
   filled?: boolean;
 }) {
-  // font-variation-settings backgrounds `wght`/`FILL` per-instance.
   return (
     <span
       aria-hidden="true"

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createPlanPreview, approvePlan } from "@/api/endpoints";
 import { useRecommendations } from "@/api/queries";
@@ -445,9 +446,18 @@ function RecommendationRow({
             {item.is_starred && <span className="chip chip-amber">Starred</span>}
             {item.has_attachments && <span className="chip">Attachments</span>}
           </div>
-          <p className="data-label">
-            confidence {formatPercent(item.confidence)} · {humanize(item.action)}
-          </p>
+          <div className="flex items-center justify-between gap-4">
+            <p className="data-label">
+              confidence {formatPercent(item.confidence)} · {humanize(item.action)}
+            </p>
+            <Link
+              to={`/recommendations/${item.id}`}
+              onClick={(e) => e.stopPropagation()}
+              className="text-xs font-medium text-blue-600 hover:underline"
+            >
+              View details →
+            </Link>
+          </div>
         </div>
       </div>
     </article>

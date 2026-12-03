@@ -1,252 +1,364 @@
-import { forwardRef, lazy, Suspense } from "react";
-import { useScrollStory } from "@/animations/useScrollStory";
-import { useSceneProfile } from "@/hooks/useSceneProfile";
-import { cn } from "@/lib/cn";
+import { Link } from "react-router-dom";
+import { buildGoogleLoginUrl } from "@/api/endpoints";
+import { useAuth } from "@/context/useAuth";
+import { Icon } from "@/components/Icon";
 
-// WebGL scene is heavy → loaded only when needed (Phase 14).
-const MailUniverseCanvas = lazy(() =>
-  import("@/three/MailUniverseCanvas").then((m) => ({ default: m.MailUniverseCanvas }))
-);
-
-/** Story beats (Phase 5). The hero = first beat; the rest scroll beneath. */
-const BEATS: Array<{ n: string; title: string; body: string }> = [
-  { n: "01", title: "Inbox, under control.", body: "Your mail seen as a system — not a pile." },
-  { n: "02", title: "Enter the universe.", body: "Every message is a point of light. Tens of thousands of them." },
-  { n: "03", title: "This is chaos.", body: "Unread, unorganised, undifferentiated. Noise has no structure." },
-  { n: "04", title: "MailSweep analyzes.", body: "Metadata, senders, patterns, engagement. Nothing is deleted." },
-  { n: "05", title: "Emails organize.", body: "Similar mail clusters itself into readable groups." },
-  { n: "06", title: "The five-year moment.", body: "Time becomes space. Old mail moves to its own region." },
-  { n: "07", title: "Low-risk separates.", body: "Old, unengaged, low-risk email leaves the active zone." },
-  { n: "08", title: "A recommendation forms.", body: "Confidence. Risk. Reasoning. Everything is explained." },
-  { n: "09", title: "You decide.", body: "Automation never touches Gmail without you." },
-  { n: "10", title: "Chaos → clarity.", body: "A calm, engineered inbox." },
+const FEATURES = [
+  {
+    title: "Intelligent email classification",
+    description:
+      "Deterministic-first rules categorize promotions, newsletters, social alerts, automated notifications, receipts, invoices, and security notices.",
+  },
+  {
+    title: "Sender and domain analysis",
+    description:
+      "Surface your highest-volume senders, recurring mailing lists, and grouped threads so you can see where inbox clutter originates.",
+  },
+  {
+    title: "Explainable cleanup recommendations",
+    description:
+      "Every Keep, Review, or Move to Trash recommendation includes the exact signals and rules that produced it.",
+  },
+  {
+    title: "Confidence and risk assessment",
+    description:
+      "Confidence measures classification certainty while risk evaluates potential impact. Low-confidence or sensitive mail is routed to Review.",
+  },
+  {
+    title: "Human-controlled cleanup",
+    description:
+      "Create immutable cleanup previews, inspect every included message, and explicitly approve before anything moves to Gmail Trash.",
+  },
 ];
 
-export function MailUniversePage() {
-  const profile = useSceneProfile();
-  // sections: 1 hero..10 beats + 1 five-year panel + 1 safety/CTA
-  const sectionCount = BEATS.length + 2;
-  const { progressRef, activeIndex, setSection } = useScrollStory(sectionCount);
-  // A beat is "active" when its section index (1-based) matches the active index.
-  const activeBeat = activeIndex >= 1 && activeIndex <= BEATS.length ? activeIndex - 1 : null;
+const STEPS = [
+  {
+    step: "01",
+    title: "Connect Gmail",
+    description:
+      "Sign in with Google OAuth. MailSweep requests only the permissions required to read metadata and move approved items to Trash.",
+  },
+  {
+    step: "02",
+    title: "Analyse your inbox",
+    description:
+      "Background workers inspect message headers, labels, timestamps, and sender domains without ever fetching email bodies.",
+  },
+  {
+    step: "03",
+    title: "Review recommendations",
+    description:
+      "Explore category breakdowns, sender intelligence, downloadable CSV/PDF reports, and per-message confidence and risk.",
+  },
+  {
+    step: "04",
+    title: "Approve actions",
+    description:
+      "Select candidates, preview the exact cleanup plan, and confirm. Approved items move to Gmail Trash with full audit logging.",
+  },
+];
+
+const SECURITY_POINTS = [
+  {
+    title: "Metadata-focused processing",
+    description:
+      "Only From, Subject, Date, List-Unsubscribe headers, labels, and attachment flags are processed.",
+  },
+  {
+    title: "No email-body ingestion",
+    description:
+      "The Gmail client never requests message bodies or attachment payloads, and the database has no body column.",
+  },
+  {
+    title: "No automatic deletion",
+    description:
+      "Mailbox analysis is strictly read-only. Nothing is ever modified or trashed during analysis.",
+  },
+  {
+    title: "Explicit user approval",
+    description:
+      "Cleanup plans start as immutable previews and require explicit confirmation before Trash execution.",
+  },
+  {
+    title: "Auditable actions",
+    description:
+      "Every connection, analysis run, plan preview, approval, and execution is recorded in your owner-scoped audit log.",
+  },
+  {
+    title: "Secure authentication",
+    description:
+      "HttpOnly session cookies, CSRF origin validation, and encrypted OAuth tokens at rest.",
+  },
+];
+
+export function LandingPage() {
+  const { isAuthenticated } = useAuth();
+  const connectHref = isAuthenticated ? "/dashboard" : buildGoogleLoginUrl("/dashboard");
 
   return (
-    <main className="relative bg-obsidian">
-      {/* Fixed cinematic backdrop (3D or 2D fallback). */}
-      <div className="sticky top-0 h-screen w-full">
-        <Suspense
-          fallback={<div className="mail-universe-fallback h-full w-full" aria-hidden="true" />}
-        >
-          <MailUniverseCanvas profile={profile} progressRef={progressRef} className="inset-0" />
-        </Suspense>
-        <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/60"
-          aria-hidden="true"
-        />
-      </div>
-
-      {/* Story sections scroll over the fixed canvas. */}
-      <div className="relative">
-        {BEATS.map((beat, i) => {
-          const idx = 1 + i;
-          return (
-            <StorySection
-              key={beat.n}
-              ref={setSection(idx)}
-              active={activeIndex === idx}
-              n={beat.n}
-              title={beat.title}
-              body={beat.body}
-            />
-          );
-        })}
-
-        {/* ---- The 5-Year Moment (Phase 6) ---- */}
-        <section ref={setSection(1 + BEATS.length)} className="flex min-h-screen items-center justify-center px-margin-safe py-stack-lg">
-          <YearsPanel active={activeIndex === 1 + BEATS.length} />
-        </section>
-
-        {/* ---- Safety / trust (Phase 7) + CTA ---- */}
-        <section ref={setSection(2 + BEATS.length)} className="flex min-h-screen flex-col items-center justify-center gap-stack-lg px-margin-safe py-stack-lg text-center">
-          <SafetyMoment active={activeIndex === 2 + BEATS.length} />
-        </section>
-
-        {/* Hero beat overlays the very first section for legible copy. */}
-        <HeroBeat show={activeBeat === 0 || activeIndex === 0} />
-      </div>
-    </main>
-  );
-}
-/* ------------------------------------------------------------------ parts */
-
-interface SectionProps {
-  active: boolean;
-  n: string;
-  title: string;
-  body: string;
-}
-
-/** A full-height story section; fades in when it owns the viewport. */
-const StorySection = forwardRef<HTMLElement, SectionProps>(function StorySection(
-  { active, n, title, body },
-  ref
-) {
-  return (
-    <section
-      ref={ref as React.Ref<HTMLElement>}
-      className="relative flex min-h-screen items-center justify-center px-margin-safe py-stack-lg"
-    >
-      <div
-        className="pointer-events-none max-w-2xl transition-all duration-500"
-        style={{
-          opacity: active ? 1 : 0,
-          transform: active ? "translateY(0)" : "translateY(24px)",
-        }}
-      >
-        <p className="data-label data-label-accent mb-3">BEAT {n}</p>
-        <h2 className="text-display-xl text-white">{title}</h2>
-        <p className="mt-4 text-body-lg text-neutral-grey-60">{body}</p>
-      </div>
-    </section>
-  );
-});
-
-/** Top hero overlay — big title + CTA over the opening shot (hero beat 01). */
-function HeroBeat({ show }: { show: boolean }) {
-  return (
-    <div
-      className="pointer-events-none absolute inset-0 flex items-center justify-center px-margin-pad text-center transition-opacity duration-1000"
-      style={{ opacity: show ? 1 : 0 }}
-      aria-hidden={!show}
-    >
-      <div className="max-w-3xl">
-        <p className="data-label data-label-accent mb-4">CINEMATIC EMAIL MANAGEMENT</p>
-        <h1 className="font-display text-display font-bold leading-[0.96] text-white">
-          Your inbox is a system.
-          <br />
-          <span className="text-data-blue">Let&apos;s engineer it.</span>
-        </h1>
-        <p className="mx-auto mt-6 max-w-xl text-body-lg text-neutral-grey-60">
-          MailSweep analyzes your mailbox, explains what it finds, and only
-          ever acts with your explicit approval.
-        </p>
-        <a
-          href="/login"
-          className="pointer-events-auto btn btn-primary mt-8 rounded-full px-8 py-3 text-base"
-        >
-          Start the experience
-        </a>
-        <p className="mt-3 text-body-sm text-neutral-grey-60">
-          Scroll to fly through the universe
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/** The signature 5-year visualization: time rendered as space (Phase 6). */
-const YEARS = ["2021", "2022", "2023", "2024", "2025", "2026"] as const;
-
-function YearsPanel({ active }: { active: boolean }) {
-  return (
-    <div className="pointer-events-none w-full max-w-4xl">
-      <p className="data-label data-label-accent mb-4 text-center">THE 5-YEAR MOMENT</p>
-
-      {/* Spatial timeline: 2021 (oldest) at left → 2026 */}
-      <div
-        className="flex items-end justify-around gap-2 md:gap-4 transition-all duration-700"
-        style={{ transform: active ? "scaleX(1)" : "scaleX(0.92)", opacity: active ? 1 : 0.6 }}
-      >
-        {YEARS.map((year, i) => {
-          const oldest = i === 0;
-          return (
-            <div key={year} className="flex flex-1 flex-col items-center gap-2">
-              <div
-                className="w-2 rounded-full md:w-3"
-                style={{
-                  height: `${38 + i * 12}px`,
-                  background: oldest ? "#ffc080" : "#00dbe9",
-                }}
-              />
-              <span className="font-mono text-body-md text-neutral-grey-60">{year}</span>
+    <div className="bg-[#FAF9F6] text-slate-900">
+      {/* Hero */}
+      <section className="mx-auto max-w-6xl px-4 pb-16 pt-14 sm:px-6 sm:pt-20 lg:px-8">
+        <div className="grid items-center gap-12 lg:grid-cols-12">
+          <div className="lg:col-span-6">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 shadow-sm">
+              <Icon name="shield" className="text-blue-600 text-sm" />
+              <span>Metadata-only Gmail intelligence</span>
             </div>
-          );
-        })}
-      </div>
+            <h1 className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+              Take control of your inbox.
+            </h1>
+            <p className="mt-5 text-lg leading-relaxed text-slate-600">
+              Understand your email, identify unnecessary clutter and make informed cleanup
+              decisions with transparent, explainable recommendations.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              {isAuthenticated ? (
+                <Link to="/dashboard" className="btn btn-primary px-5 py-2.5">
+                  Go to Dashboard
+                </Link>
+              ) : (
+                <a href={connectHref} className="btn btn-primary px-5 py-2.5">
+                  Connect Gmail
+                </a>
+              )}
+              <a href="#how-it-works" className="btn btn-secondary px-5 py-2.5">
+                Explore how it works
+              </a>
+            </div>
+            <p className="mt-4 text-xs text-slate-500">
+              Read-only analysis by default. Email bodies are never fetched or stored.
+            </p>
+          </div>
 
-      <div className="mt-10 grid gap-4 text-center md:grid-cols-3">
-        <DataChip label="OLDER THAN 5 YEARS" value="2021–2022" tone="amber" />
-        <DataChip label="LOW RECENT INTERACTION" value="<1% open rate" tone="blue" />
-        <DataChip label="RISK" value="Low" tone="violet" />
-      </div>
+          {/* Product Interface Preview (explicitly labeled as a workspace preview) */}
+          <div className="lg:col-span-6">
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+              <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                </div>
+                <span className="font-mono text-[11px] text-slate-500">
+                  Interface Preview · Analysis &amp; Recommendations
+                </span>
+              </div>
+              <div className="space-y-4 p-5">
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                      Classification
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-slate-900">Deterministic-first</p>
+                  </div>
+                  <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                      Body access
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-slate-900">Never fetched</p>
+                  </div>
+                  <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                      Cleanup mode
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-slate-900">Trash with approval</p>
+                  </div>
+                </div>
 
-      <p className="mt-6 text-center text-body-sm text-neutral-grey-60">
-        Demo data shown until your analysis completes.
-      </p>
+                <div className="rounded-lg border border-slate-200">
+                  <div className="border-b border-slate-200 bg-slate-50/60 px-3.5 py-2 text-xs font-medium text-slate-600">
+                    Example explainable recommendation structure
+                  </div>
+                  <div className="divide-y divide-slate-100 text-xs">
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <div>
+                        <p className="font-medium text-slate-900">Promotional mailing list</p>
+                        <p className="text-slate-500">
+                          List-Unsubscribe header · Category: Promotional
+                        </p>
+                      </div>
+                      <span className="chip chip-blue">Low risk · Reviewable</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <div>
+                        <p className="font-medium text-slate-900">Order confirmation &amp; receipt</p>
+                        <p className="text-slate-500">
+                          Financial document protection · Category: Receipt
+                        </p>
+                      </div>
+                      <span className="chip chip-amber">Protected · Keep</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <div>
+                        <p className="font-medium text-slate-900">Ambiguous sender notification</p>
+                        <p className="text-slate-500">
+                          Confidence below floor · Routed to human review
+                        </p>
+                      </div>
+                      <span className="chip chip-violet">Needs Review</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Product / Features */}
+      <section id="product" className="border-t border-slate-200 bg-white py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <p className="font-mono text-xs font-medium uppercase tracking-wider text-blue-600">
+              Product
+            </p>
+            <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              Built for clarity, safety, and informed decisions
+            </h2>
+            <p className="mt-3 text-base text-slate-600">
+              Every recommendation is backed by inspectable metadata signals, separate confidence
+              and risk scoring, and strict user control.
+            </p>
+          </div>
+
+          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map((f) => (
+              <div
+                key={f.title}
+                className="rounded-xl border border-slate-200 bg-[#FAF9F6] p-6"
+              >
+                <h3 className="text-base font-semibold text-slate-900">{f.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">{f.description}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* How it works */}
+      <section id="how-it-works" className="border-t border-slate-200 bg-[#FAF9F6] py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <p className="font-mono text-xs font-medium uppercase tracking-wider text-blue-600">
+              How it works
+            </p>
+            <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              Four transparent steps from connection to cleanup
+            </h2>
+          </div>
+
+          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {STEPS.map((item) => (
+              <div key={item.step} className="rounded-xl border border-slate-200 bg-white p-6">
+                <span className="font-mono text-xs font-semibold text-blue-600">
+                  STEP {item.step}
+                </span>
+                <h3 className="mt-2 text-base font-semibold text-slate-900">{item.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">{item.description}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Security */}
+      <section id="security" className="border-t border-slate-200 bg-white py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <p className="font-mono text-xs font-medium uppercase tracking-wider text-blue-600">
+              Security &amp; Privacy
+            </p>
+            <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              Designed to earn trust through verifiable boundaries
+            </h2>
+          </div>
+
+          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {SECURITY_POINTS.map((point) => (
+              <div key={point.title} className="rounded-xl border border-slate-200 bg-white p-6">
+                <div className="mb-2 flex items-center gap-2 text-slate-900">
+                  <Icon name="lock" className="text-blue-600 text-base" />
+                  <h3 className="text-base font-semibold">{point.title}</h3>
+                </div>
+                <p className="text-sm leading-relaxed text-slate-600">{point.description}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Final CTA */}
+      <section className="border-t border-slate-200 bg-[#FAF9F6] py-16">
+        <div className="mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            Ready to inspect your inbox with full transparency?
+          </h2>
+          <p className="mx-auto mt-3 max-w-xl text-base text-slate-600">
+            Connect your Gmail account to generate your first metadata-only analysis report.
+          </p>
+          <div className="mt-7 flex justify-center gap-3">
+            <a href={connectHref} className="btn btn-primary px-6 py-2.5">
+              Connect Gmail
+            </a>
+            <Link to="/login" className="btn btn-secondary px-6 py-2.5">
+              Sign in
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-slate-200 bg-white py-10">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 sm:flex-row sm:items-center sm:px-6 lg:px-8">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">MailSweep AI</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Metadata-only Gmail intelligence and human-approved cleanup.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-5 text-xs font-medium text-slate-600">
+            <a href="#product" className="hover:text-slate-900">
+              Product
+            </a>
+            <a
+              href="https://github.com/aryankalpeshchavan-glitch/MailSweep-AI#readme"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-slate-900"
+            >
+              Documentation
+            </a>
+            <a href="#security" className="hover:text-slate-900">
+              Privacy
+            </a>
+            <a
+              href="https://github.com/aryankalpeshchavan-glitch/MailSweep-AI/blob/main/SECURITY.md"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-slate-900"
+            >
+              Security
+            </a>
+            <a
+              href="https://github.com/aryankalpeshchavan-glitch/MailSweep-AI"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-slate-900"
+            >
+              GitHub
+            </a>
+            <a
+              href="mailto:aryankalpeshchavan@gmail.com"
+              className="hover:text-slate-900"
+            >
+              Contact
+            </a>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
 
-function DataChip({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string;
-  tone: "amber" | "blue" | "violet";
-}) {
-  const toneCls =
-    tone === "amber"
-      ? "text-safety-amber"
-      : tone === "violet"
-        ? "text-neural-violet"
-        : "text-data-blue";
-  return (
-    <div className="panel p-4">
-      <p className="data-label">{label}</p>
-      <p className={cn("mt-2 font-display text-headline-md", toneCls)}>{value}</p>
-    </div>
-  );
-}
-
-/** The trust moment: we analyze, you decide (Phase 7). */
-function SafetyMoment({ active }: { active: boolean }) {
-  const steps = ["Analyzes", "Recommends", "You approve", "MailSweep executes"];
-  return (
-    <div className="w-full max-w-3xl">
-      <p className="data-label data-label-accent mb-3 text-center">ABSOLUTE SAFETY</p>
-      <h2
-        className="font-display text-display text-white transition-all duration-700"
-        style={{ opacity: active ? 1 : 0, transform: active ? "scaleY(1)" : "scaleY(0.95)" }}
-      >
-        We don&apos;t delete blindly.
-        <br />
-        <span className="text-safety-amber">You decide.</span>
-      </h2>
-      <p className="mx-auto mt-6 max-w-xl text-body-md text-neutral-grey-60">
-        MailSweep only ever moves mail to Gmail&apos;s Trash — recoverable — and
-        only after you explicitly approve a plan. Analysis itself changes nothing.
-      </p>
-      <ol className="mx-auto mt-8 flex max-w-2xl flex-wrap justify-center gap-3">
-        {steps.map((s, i) => (
-          <li key={s} className="flex items-center gap-3">
-            <span className="panel flex h-10 items-center gap-2 px-4 font-mono text-xs text-data-blue">
-              {String(i + 1).padStart(2, "0")}
-              <span className="text-neutral-grey-60">{s}</span>
-            </span>
-            {i < steps.length - 1 && <span className="text-neutral-grey-40">→</span>}
-          </li>
-        ))}
-      </ol>
-      <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-        <a href="/login" className="btn btn-primary rounded-full px-7 py-3">
-          Sign in to MailSweep
-        </a>
-        <a href="/recommendations" className="btn btn-ghost rounded-full px-7 py-3">
-          See how decisions work
-        </a>
-      </div>
-    </div>
-  );
-}
+export const MailUniversePage = LandingPage;

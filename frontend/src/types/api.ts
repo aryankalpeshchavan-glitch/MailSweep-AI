@@ -266,3 +266,117 @@ export interface AuditListResponse {
   page_size: number;
   total: number;
 }
+
+// ------------------------------------------------------------------- reports
+export interface ReportHistoryItem {
+  job_id: string;
+  status: string;
+  messages_total: number;
+  messages_retrieved: number;
+  messages_skipped: number;
+  messages_classified: number;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string | null;
+  error_code: string | null;
+}
+
+export interface ReportHistoryResponse {
+  items: ReportHistoryItem[];
+}
+
+export interface AnalysisReport {
+  overview: {
+    report_id: string;
+    mailbox_email: string;
+    analysis_date: string;
+    status: string;
+    messages_discovered: number;
+    messages_retrieved: number;
+    messages_skipped: number;
+    messages_classified: number;
+    total_messages_cached: number;
+    modifies_gmail: boolean;
+  };
+  categories: Array<{
+    category: string;
+    count: number;
+    percentage: number;
+    explanation: string;
+  }>;
+  sender_intelligence: {
+    top_senders: Array<{
+      sender_email: string;
+      sender_domain: string | null;
+      message_count: number;
+      oldest_at: string | null;
+      newest_at: string | null;
+    }>;
+    top_domains: Array<{
+      sender_domain: string;
+      message_count: number;
+      oldest_at: string | null;
+      newest_at: string | null;
+    }>;
+    top_groups: Array<{
+      id: string;
+      display_name: string;
+      primary_sender_domain: string | null;
+      primary_category: string | null;
+      message_count: number;
+      first_message_at: string | null;
+      last_message_at: string | null;
+    }>;
+  };
+  cleanup_opportunities: {
+    recommended_actions: {
+      move_to_trash: number;
+      review: number;
+      keep: number;
+      total_recommendations: number;
+    };
+    executed_actions: {
+      total_cleanup_plans: number;
+      messages_trashed: number;
+      any_action_executed: boolean;
+    };
+    group_opportunities: Array<{
+      group_id: string;
+      display_name: string;
+      sender_domain: string | null;
+      category: string | null;
+      trash_candidates: number;
+    }>;
+    sample_recommendations: Array<{
+      id: string;
+      subject: string | null;
+      sender_domain: string | null;
+      category: string | null;
+      action: RecommendationAction;
+      confidence: number;
+      risk: RiskLevel;
+      reasons: ReasonItem[];
+    }>;
+  };
+  risk_analysis: {
+    low_risk_count: number;
+    medium_risk_count: number;
+    high_risk_count: number;
+    starred_protected_count: number;
+    important_protected_count: number;
+    uncertain_count: number;
+  };
+  summary: {
+    discovered_summary: string;
+    cleanup_potential_summary: string;
+    review_needed_summary: string;
+    protected_summary: string;
+    execution_status_summary: string;
+    privacy_statement: string;
+  };
+}
+
+export interface AnalysisReportResponse {
+  available: boolean;
+  report: AnalysisReport | null;
+}

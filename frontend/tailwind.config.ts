@@ -42,7 +42,7 @@ const config: Config = {
           "on-container": "var(--neural-violet-on-container)",
         },
         neutral: {
-          white: "#ffffff",
+          white: "var(--text-white)",
           "grey-80": "var(--text-body)",
           "grey-60": "var(--text-muted)",
           "grey-40": "var(--text-faint)",

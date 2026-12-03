@@ -20,19 +20,14 @@
     text-rendering: optimizeLegibility;
   }
 
-  body {
-    /* Placeholder for the cinematic foundation; components layer over it. */
-    background: var(--obsidian-bg);
-  }
-
   h1,
   h2,
   h3,
   h4 {
     font-family: var(--font-display);
     font-weight: 600;
-    letter-spacing: -0.01em;
-    color: var(--text-white);
+    letter-spacing: -0.02em;
+    color: var(--color-on-surface);
   }
 
   code,
@@ -42,11 +37,10 @@
   }
 
   ::selection {
-    background: rgba(0, 240, 255, 0.25);
-    color: var(--text-white);
+    background: rgba(37, 99, 235, 0.15);
+    color: var(--color-on-surface);
   }
 
-  /* Accessible focus — high-contrast Data Blue ring. */
   :focus-visible {
     outline: 2px solid var(--data-blue);
     outline-offset: 2px;
@@ -55,11 +49,11 @@
 }
 
 @layer components {
-  /* Precision-outline panel (luminance layering, no drop shadow). */
   .panel {
     background: var(--panel-bg);
     border: 1px solid var(--panel-border);
     border-radius: var(--radius-lg);
+    box-shadow: var(--panel-shadow);
   }
   .panel-strong {
     border-color: var(--panel-border-strong);
@@ -68,14 +62,13 @@
     box-shadow: var(--ai-glow);
   }
 
-  /* Data label (mono, tracked, muted) — "instrument panel" feel. */
   .data-label {
     font-family: var(--font-mono);
     font-size: 0.75rem;
     line-height: 1rem;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--color-on-surface-variant);
+    color: var(--text-muted);
   }
   .data-label-accent {
     color: var(--data-blue);
@@ -84,23 +77,22 @@
     color: var(--safety-amber);
   }
 
-  /* Buttons — cinematic structural minimalism. */
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    padding: 0.75rem 1.25rem;
-    border-radius: var(--radius-sm);
+    padding: 0.625rem 1.125rem;
+    border-radius: var(--radius-md);
     font-family: var(--font-body);
     font-size: 0.875rem;
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1.25rem;
-    letter-spacing: 0.02em;
     cursor: pointer;
     transition: background-color var(--dur-fast) var(--ease-out),
       border-color var(--dur-fast) var(--ease-out),
-      color var(--dur-fast) var(--ease-out);
+      color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out);
     white-space: nowrap;
   }
   .btn:disabled {
@@ -110,34 +102,43 @@
   .btn-primary {
     background: var(--data-blue-container);
     color: var(--data-blue-on-container);
-    border: 1px solid transparent;
+    border: 1px solid var(--data-blue-container);
   }
   .btn-primary:hover:not(:disabled) {
     background: var(--data-blue-dim);
+    border-color: var(--data-blue-dim);
   }
   .btn-secondary {
-    background: transparent;
-    color: var(--data-blue);
-    border: 1px solid color-mix(in srgb, var(--data-blue) 60%, transparent);
+    background: #ffffff;
+    color: var(--color-on-surface);
+    border: 1px solid var(--panel-border-strong);
   }
   .btn-secondary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--data-blue) 8%, transparent);
+    background: var(--color-surface-low);
+  }
+  .btn-amber {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f59e0b;
+  }
+  .btn-amber:hover:not(:disabled) {
+    background: #fde68a;
   }
   .btn-danger {
-    background: transparent;
-    color: var(--safety-amber);
-    border: 1px solid color-mix(in srgb, var(--safety-amber) 70%, transparent);
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
   }
   .btn-danger:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--safety-amber) 10%, transparent);
+    background: #fee2e2;
   }
   .btn-ghost {
     background: transparent;
     color: var(--color-on-surface-variant);
-    border: 1px solid var(--panel-border);
+    border: 1px solid transparent;
   }
   .btn-ghost:hover:not(:disabled) {
-    color: var(--text-white);
+    color: var(--color-on-surface);
     background: var(--color-surface-low);
   }
 
@@ -145,29 +146,34 @@
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    padding: 0.25rem 0.625rem;
+    padding: 0.2rem 0.55rem;
     border-radius: var(--radius-sm);
     font-family: var(--font-mono);
     font-size: 0.6875rem;
-    letter-spacing: 0.04em;
     border: 1px solid var(--panel-border);
     color: var(--color-on-surface-variant);
-    background: transparent;
+    background: var(--color-surface-dim);
+  }
+  .chip-sm {
+    font-size: 0.6875rem;
+    padding: 0.15rem 0.45rem;
   }
   .chip-blue {
-    border-color: color-mix(in srgb, var(--data-blue) 55%, transparent);
-    color: var(--data-blue);
+    border-color: #bfdbfe;
+    background: #eff6ff;
+    color: #1d4ed8;
   }
   .chip-amber {
-    border-color: color-mix(in srgb, var(--safety-amber) 60%, transparent);
-    color: var(--safety-amber);
+    border-color: #fde68a;
+    background: #fffbeb;
+    color: #b45309;
   }
   .chip-violet {
-    border-color: color-mix(in srgb, var(--neural-violet-container) 60%, transparent);
-    color: var(--neural-violet);
+    border-color: #c7d2fe;
+    background: #eef2ff;
+    color: #4338ca;
   }
 
-  /* Status pill. */
   .pill {
     display: inline-flex;
     align-items: center;
@@ -176,13 +182,13 @@
     padding: 0.25rem 0.75rem;
     font-family: var(--font-mono);
     font-size: 0.6875rem;
-    letter-spacing: 0.05em;
-    border: 1px solid var(--panel-border-strong);
+    border: 1px solid var(--panel-border);
+    background: var(--color-surface-dim);
   }
   .pill::before {
     content: "";
-    width: 0.5rem;
-    height: 0.5rem;
+    width: 0.45rem;
+    height: 0.45rem;
     border-radius: 9999px;
     background: currentColor;
   }
@@ -198,20 +204,20 @@
 
   .input {
     width: 100%;
-    background: #050505;
-    border: 0;
-    border-bottom: 2px solid var(--color-outline-variant);
-    padding: 0.625rem 0.25rem;
+    background: #ffffff;
+    border: 1px solid var(--panel-border-strong);
+    border-radius: var(--radius-md);
+    padding: 0.5rem 0.75rem;
     font-family: var(--font-body);
     font-size: 0.875rem;
-    color: var(--text-white);
+    color: var(--color-on-surface);
     transition: border-color var(--dur-fast) var(--ease-out),
       box-shadow var(--dur-fast) var(--ease-out);
   }
   .input:focus {
     outline: none;
-    border-bottom-color: var(--data-blue);
-    box-shadow: 0 1px 0 0 var(--data-blue);
+    border-color: var(--data-blue);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
   }
 
   .hairline {
@@ -220,11 +226,6 @@
     border: 0;
   }
 
-  .hairline-violet {
-    background: color-mix(in srgb, var(--neural-violet-container) 40%, transparent);
-  }
-
-  /* Visually-hidden utility for accessible labels (SR + focus). */
   .sr-only {
     position: absolute;
     width: 1px;
@@ -238,7 +239,6 @@
   }
 }
 
-/* Stripe for a subtle scanning highlight on AI panels. */
 .auto-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--auto-grid-min, 220px)), 1fr));

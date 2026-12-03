@@ -1,88 +1,78 @@
 /* ============================================================================
-   MailSweep AI — Obsidian Orbit design tokens
-   ----------------------------------------------------------------------------
-   Primary visual reference: stitch_export/.../obsidian_orbit/DESIGN.md
-   Rebuilt by hand, not copied — values kept, structure modernized.
-
-   Identity:
-     Obsidian surfaces   (deep black voids + luminance layering)
-     Data Blue           (analysis / intelligence accents)
-     Safety Amber        (destructive / high-focus actions)
-     Neural Violet       (AI-categorized data)
-     Space Grotesk (display) · Inter (body) · JetBrains Mono (metadata)
-     Precision borders · structural minimalism · cinematic spacing
+   MailSweep AI — Professional SaaS Design Tokens
    ========================================================================== */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* ---- Obsidian surface ladder (luminance layering, no drop shadows) ---- */
-  --obsidian-bg: #000000;
-  --color-surface: #131313;
-  --color-surface-dim: #131313;
-  --color-surface-bright: #393939;
-  --color-surface-lowest: #0e0e0e;
-  --color-surface-low: #1c1b1b;
-  --color-surface: #201f1f;
-  --color-surface-high: #2a2a2a;
-  --color-surface-highest: #353534;
+  /* ---- Surfaces ---- */
+  --obsidian-bg: #faf9f6;
+  --color-surface: #ffffff;
+  --color-surface-dim: #f8fafc;
+  --color-surface-bright: #ffffff;
+  --color-surface-lowest: #ffffff;
+  --color-surface-low: #f1f5f9;
+  --color-surface-high: #e2e8f0;
+  --color-surface-highest: #cbd5e1;
 
-  --color-on-surface: #e5e2e1;
-  --color-on-surface-variant: #a0a0a0;
-  --color-outline: #849495;
-  --color-outline-variant: #3b494b;
+  --color-on-surface: #0f172a;
+  --color-on-surface-variant: #475569;
+  --color-outline: #94a3b8;
+  --color-outline-variant: #cbd5e1;
 
-  /* ---- Data Blue (intelligence / accents) ---- */
-  --data-blue: #00dbe9;
-  --data-blue-dim: #7df4ff;
-  --data-blue-bright: #dbfcff;
-  --data-blue-container: #00f0ff;
-  --data-blue-on-container: #00363a;
+  /* ---- Primary Accent (Restrained Slate Blue) ---- */
+  --data-blue: #2563eb;
+  --data-blue-dim: #1d4ed8;
+  --data-blue-bright: #eff6ff;
+  --data-blue-container: #2563eb;
+  --data-blue-on-container: #ffffff;
 
-  /* ---- Safety Amber (destructive / high-focus) ---- */
-  --safety-amber: #ffc080;
-  --safety-amber-container: #fe9800;
-  --safety-amber-on-container: #643900;
+  /* ---- Safety Amber (Review / Caution) ---- */
+  --safety-amber: #b45309;
+  --safety-amber-container: #fef3c7;
+  --safety-amber-on-container: #78350f;
 
-  /* ---- Neural Violet (AI-sourced data) ---- */
-  --neural-violet: #e9d0ff;
-  --neural-violet-container: #8523dd;
-  --neural-violet-on-container: #480081;
+  /* ---- Slate Accent (Secondary) ---- */
+  --neural-violet: #4338ca;
+  --neural-violet-container: #e0e7ff;
+  --neural-violet-on-container: #312e81;
 
   /* ---- Semantic text ---- */
-  --text-white: #ffffff;
-  --text-muted: #a0a0a0;
-  --text-faint: #6b6b6b;
+  --text-white: #0f172a;
+  --text-body: #334155;
+  --text-muted: #64748b;
+  --text-faint: #94a3b8;
 
   /* ---- Status ---- */
-  --status-success: #00f0ff;
-  --status-warn: var(--safety-amber);
-  --status-error: #ffb4ab;
+  --status-success: #15803d;
+  --status-warn: #b45309;
+  --status-error: #b91c1c;
 
-  /* ---- Elevation (luminance layering, NOT shadows) ---- */
-  --panel-bg: #0a0a0a;
-  --panel-border: rgba(255, 255, 255, 0.1);
-  --panel-border-strong: rgba(255, 255, 255, 0.2);
-  --ai-glow: 0 0 0 2px rgba(133, 35, 221, 0.3);
+  /* ---- Elevation ---- */
+  --panel-bg: #ffffff;
+  --panel-border: #e2e8f0;
+  --panel-border-strong: #cbd5e1;
+  --panel-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --ai-glow: 0 0 0 1px rgba(37, 99, 235, 0.2);
 
   /* ---- Radii ---- */
-  --radius-sm: 0.125rem;
-  --radius-md: 0.25rem;
-  --radius-lg: 0.375rem;
-  --radius-xl: 0.5rem;
-  --radius-2xl: 0.75rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
   --radius-full: 9999px;
 
-  /* ---- Typography families (loaded in index.html) ---- */
-  --font-display: "Space Grotesk", system-ui, sans-serif;
-  --font-body: "Inter", system-ui, sans-serif;
+  /* ---- Typography families ---- */
+  --font-display: "Inter", system-ui, -apple-system, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   /* ---- Motion ---- */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-fast: 160ms;
-  --dur-med: 320ms;
-  --dur-slow: 700ms;
+  --dur-fast: 150ms;
+  --dur-med: 240ms;
+  --dur-slow: 400ms;
 
   --z-root: 0;
   --z-theater: 1;
@@ -92,19 +82,10 @@
   --z-toast: 50;
 }
 
-/* Reduced motion: flatten duration + disable decorative animation. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 0ms;
     --dur-med: 0ms;
     --dur-slow: 0ms;
   }
-}
-
-/* The 2D fallback palette scopes itself; keep it close to the real scene. */
-html[data-3d="off"] .mail-universe-fallback {
-  background:
-    radial-gradient(ellipse at 20% 30%, rgba(0, 240, 255, 0.08), transparent 55%),
-    radial-gradient(ellipse at 80% 20%, rgba(133, 35, 221, 0.06), transparent 50%),
-    var(--obsidian-bg);
 }

@@ -4,13 +4,16 @@ import {
   getAnalysisJob,
   getAuthStatus,
   getGroup,
+  getLatestReport,
   getMailboxSummary,
   getPlan,
   getRecommendation,
+  getReport,
   listAudit,
   listGroups,
   listPlans,
   listRecommendations,
+  listReportHistory,
   listRules,
   type RecommendationListParams,
   type GroupListParams,
@@ -115,5 +118,33 @@ export function useActiveAnalysis() {
   return useQuery({
     queryKey: analysisKeys.active,
     queryFn: getActiveAnalysis,
+  });
+}
+
+export const reportKeys = {
+  latest: ["reports", "latest"] as const,
+  history: ["reports", "history"] as const,
+  detail: (jobId: string) => ["reports", "detail", jobId] as const,
+};
+
+export function useLatestReport() {
+  return useQuery({
+    queryKey: reportKeys.latest,
+    queryFn: getLatestReport,
+  });
+}
+
+export function useReportHistory() {
+  return useQuery({
+    queryKey: reportKeys.history,
+    queryFn: listReportHistory,
+  });
+}
+
+export function useReport(jobId: string | null) {
+  return useQuery({
+    queryKey: reportKeys.detail(jobId ?? ""),
+    queryFn: () => getReport(jobId as string),
+    enabled: Boolean(jobId),
   });
 }

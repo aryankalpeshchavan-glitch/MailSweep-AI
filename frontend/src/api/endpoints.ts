@@ -2,6 +2,7 @@ import { API_BASE, apiFetch, qs } from "@/lib/apiClient";
 import type {
   AnalysisActiveResponse,
   AnalysisJob,
+  AnalysisReportResponse,
   AnalysisStartResponse,
   ApprovePlanResponse,
   AuditListResponse,
@@ -14,6 +15,7 @@ import type {
   PlanPreviewRequest,
   RecommendationDetail,
   RecommendationListResponse,
+  ReportHistoryResponse,
   Rule,
   RuleCreateRequest,
   RuleUpdateRequest,
@@ -107,3 +109,12 @@ export const deleteRule = (ruleId: string) =>
 // ---------------------------------------------------------------- audit
 export const listAudit = (params: { event_type?: string; page?: number; page_size?: number }) =>
   apiFetch<AuditListResponse>(`/api/audit${qs({ ...params })}`);
+
+// ---------------------------------------------------------------- reports
+export const getLatestReport = () => apiFetch<AnalysisReportResponse>("/api/reports/latest");
+export const getReport = (jobId: string) => apiFetch<AnalysisReportResponse>(`/api/reports/${jobId}`);
+export const listReportHistory = () => apiFetch<ReportHistoryResponse>("/api/reports/history");
+export const buildReportCsvUrl = (jobId?: string) =>
+  jobId ? `${API_BASE}/api/reports/${jobId}/export/csv` : `${API_BASE}/api/reports/latest/export/csv`;
+export const buildReportPdfUrl = (jobId?: string) =>
+  jobId ? `${API_BASE}/api/reports/${jobId}/export/pdf` : `${API_BASE}/api/reports/latest/export/pdf`;
