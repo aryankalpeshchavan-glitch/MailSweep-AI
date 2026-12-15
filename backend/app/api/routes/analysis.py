@@ -201,3 +201,25 @@ def get_job(
     if job is None:
         raise NotFoundError("Analysis job not found.")
     return _job_payload(job)
+
+
+@router.post("/jobs/{job_id}/cancel", summary="Cancel an active analysis job")
+def cancel_job(
+    job_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    job = (
+        db.query(AnalysisJob)
+        .filter_by(id=job_id, user_id=user.id)
+        .one_or_none()
+    )
+    if job is None:
+        raise NotFoundError("Analysis job not found.")
+    if job.status in {s.value for s in AnalysisJobStatus.terminal()}:
+        raise ConflictError(f"Analysis job is already {job.status}.")
+    job.status = AnalysisJobStatus.CANCELLED.value
+    job.cancelled_at = utcnow()
+    job.completed_at = utcnow()
+    db.commit()
+    return _job_payload(job)

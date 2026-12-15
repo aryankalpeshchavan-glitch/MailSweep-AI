@@ -88,10 +88,11 @@ def recommend(
         EmailCategory.RECEIPT.value,
         EmailCategory.INVOICE.value,
         EmailCategory.IMPORTANT.value,
+        EmailCategory.TRANSACTIONAL.value,
     ):
         outcome.reason(
             "protected_category",
-            "Looks like a receipt, invoice, or security alert - kept by default.",
+            "Looks like a receipt, invoice, transactional notice, or security alert - kept.",
         )
         return _finalize(outcome)
 

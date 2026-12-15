@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { startAnalysis } from "@/api/endpoints";
+import { cancelAnalysisJob, startAnalysis } from "@/api/endpoints";
 import { analysisKeys, useActiveAnalysis, useAnalysisJobPoll, useMailboxSummary } from "@/api/queries";
 import { useAuth } from "@/context/useAuth";
 import { ApiError } from "@/lib/apiClient";
@@ -41,6 +42,14 @@ export function DashboardPage() {
     },
   });
 
+  const cancel = useMutation({
+    mutationFn: (id: string) => cancelAnalysisJob(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: analysisKeys.job(jobId) });
+      void queryClient.invalidateQueries({ queryKey: analysisKeys.active });
+    },
+  });
+
   useEffect(() => {
     if (poll.data && isTerminal(poll.data.status)) {
       void queryClient.invalidateQueries({ queryKey: ["mailbox", "summary"] });
@@ -59,8 +68,8 @@ export function DashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="data-label data-label-accent mb-1">DASHBOARD</p>
-          <h1 className="text-headline-lg text-white">Inbox health</h1>
-          <p className="mt-1 text-body-sm text-neutral-grey-60">
+          <h1 className="text-headline-lg text-slate-900">Inbox health</h1>
+          <p className="mt-1 text-body-sm text-slate-600">
             {canAnalyze ? "Gmail connected" : "Gmail not connected"} ·{" "}
             {status?.gmail_connection?.email ?? "—"}
           </p>
@@ -102,11 +111,21 @@ export function DashboardPage() {
           </DataPanel>
         ) : poll.data.status === "COMPLETED" ? null : (
           <DataPanel label="Analysis in progress" accent="blue">
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex items-center justify-between gap-3">
               <span className="data-label">{humanize(poll.data.status)}</span>
-              <span className="data-label data-label-accent">
-                {formatNumber(poll.data.messages_processed)} / {formatNumber(poll.data.messages_total)}
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="data-label data-label-accent">
+                  {formatNumber(poll.data.messages_processed)} / {formatNumber(poll.data.messages_total)}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-secondary px-2.5 py-1 text-xs"
+                  disabled={cancel.isPending}
+                  onClick={() => cancel.mutate(poll.data.job_id)}
+                >
+                  {cancel.isPending ? "Cancelling…" : "Cancel"}
+                </button>
+              </div>
             </div>
             <ProgressBar value={poll.data.progress_percent ?? 0} label="Progress" />
             {poll.data.error_message && (
@@ -165,9 +184,21 @@ function DashboardStats({ summary }: { summary: MailboxSummary }) {
 
       <div className="grid gap-5 lg:grid-cols-3">
         <DataPanel label="Trash candidates by risk" accent="blue">
-          <RiskBar label="Low" value={rec?.trash_by_risk.low ?? 0} tone="blue" />
-          <RiskBar label="Medium" value={rec?.trash_by_risk.medium ?? 0} tone="violet" />
-          <RiskBar label="High" value={rec?.trash_by_risk.high ?? 0} tone="amber" />
+          {(() => {
+            const totalRisk = Math.max(
+              1,
+              (rec?.trash_by_risk.low ?? 0) +
+                (rec?.trash_by_risk.medium ?? 0) +
+                (rec?.trash_by_risk.high ?? 0)
+            );
+            return (
+              <>
+                <RiskBar label="Low" value={rec?.trash_by_risk.low ?? 0} max={totalRisk} tone="blue" />
+                <RiskBar label="Medium" value={rec?.trash_by_risk.medium ?? 0} max={totalRisk} tone="violet" />
+                <RiskBar label="High" value={rec?.trash_by_risk.high ?? 0} max={totalRisk} tone="amber" />
+              </>
+            );
+          })()}
         </DataPanel>
 
         <DataPanel label="Top groups" className="lg:col-span-2">
@@ -176,7 +207,7 @@ function DashboardStats({ summary }: { summary: MailboxSummary }) {
               {summary.top_groups.map((g) => (
                 <li key={g.id} className="flex items-center justify-between gap-3 py-2.5">
                   <div className="min-w-0">
-                    <p className="truncate text-body-md text-white">{g.display_name}</p>
+                    <p className="truncate text-body-md text-slate-900">{g.display_name}</p>
                     <p className="data-label mt-0.5">{g.category ?? "uncategorised"}</p>
                   </div>
                   <span className="shrink-0 font-mono text-body-sm text-data-blue">
@@ -186,14 +217,26 @@ function DashboardStats({ summary }: { summary: MailboxSummary }) {
               ))}
             </ul>
           ) : (
-            <p className="text-body-sm text-neutral-grey-60">No groups yet.</p>
+            <p className="text-body-sm text-slate-600">No groups yet.</p>
           )}
         </DataPanel>
       </div>
 
-      {mb?.last_analysis_at && (
-        <p className="text-xs text-neutral-grey-60">Last analysis: {formatDate(mb.last_analysis_at)}</p>
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white px-5 py-3.5 text-sm">
+        <p className="text-slate-600">
+          {mb?.last_analysis_at
+            ? `Last analysis completed ${formatDate(mb.last_analysis_at)}.`
+            : "Analysis persisted in database."}
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Link to="/recommendations" className="font-medium text-blue-600 hover:underline">
+            Review recommendations →
+          </Link>
+          <Link to="/reports" className="font-medium text-blue-600 hover:underline">
+            View full report →
+          </Link>
+        </div>
+      </div>
     </>
   );
 }
@@ -202,25 +245,26 @@ function DashboardStats({ summary }: { summary: MailboxSummary }) {
 function RiskBar({
   label,
   value,
+  max,
   tone,
 }: {
   label: string;
   value: number;
+  max: number;
   tone: "blue" | "violet" | "amber";
 }) {
-  const max = 1000; // visual scale for the metre
-  const pct = Math.min(100, (value / max) * 100);
+  const pct = Math.min(100, (value / Math.max(1, max)) * 100);
   const color =
     tone === "amber"
       ? "var(--safety-amber)"
       : tone === "violet"
-        ? "var(--neural-violet-container)"
+        ? "var(--neural-violet)"
         : "var(--data-blue)";
   return (
     <div className="mb-4">
       <div className="mb-1 flex items-center justify-between">
         <span className="data-label">{label}</span>
-        <span className="font-mono text-body-sm text-white">{value}</span>
+        <span className="font-mono text-body-sm text-slate-900">{value}</span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-low">
         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />

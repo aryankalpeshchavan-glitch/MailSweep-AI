@@ -300,3 +300,50 @@ def test_pipeline_records_skipped_messages(build_world):
         assert job.messages_retrieved == 1
         assert job.messages_skipped == 1
         assert job.messages_classified == 1
+
+
+def test_transactional_protection_recommendations_search_and_job_cancel(build_world):
+    tx_meta = GmailMessageMeta(
+        gmail_id="tx-1",
+        sender_email="orders@store.example",
+        sender_domain="store.example",
+        subject="Shipping confirmation for your order",
+        received_at=datetime.now(UTC) - timedelta(days=2000),
+    )
+    tx_cls = classify(tx_meta)
+    assert tx_cls.category == "TRANSACTIONAL"
+    assert tx_cls.risk == "HIGH"
+    tx_rec = recommend(
+        classification_category=tx_cls.category,
+        classification_confidence=tx_cls.confidence,
+        classification_risk=tx_cls.risk,
+        received_at=tx_meta.received_at,
+        is_starred=False,
+        is_important=False,
+        has_attachments=False,
+        retention_years=3,
+    )
+    assert tx_rec.action == "KEEP"
+
+    _settings, client, engine = build_world()
+    with Session(bind=engine) as db:
+        user = _login_user(db, client, email="search@example.com", sub="sub-search")
+        _seed_completed_mailbox(db, user, email_addr="search@example.com")
+
+        # Search filter q=Flash should return gm-1 only
+        resp = client.get("/api/recommendations", params={"q": "Flash"})
+        assert resp.status_code == 200
+        items = resp.json()["items"]
+        assert len(items) == 1
+        assert items[0]["gmail_message_id"] == "gm-1"
+
+        # Cancel an active analysis job
+        mailbox = db.query(Mailbox).filter_by(user_id=user.id).one()
+        active_job = AnalysisJob(user_id=user.id, mailbox_id=mailbox.id, status="RUNNING")
+        db.add(active_job)
+        db.commit()
+
+        cancel_resp = client.post(f"/api/analysis/jobs/{active_job.id}/cancel")
+        assert cancel_resp.status_code == 200
+        assert cancel_resp.json()["status"] == "CANCELLED"
+

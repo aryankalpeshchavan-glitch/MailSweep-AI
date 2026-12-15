@@ -175,17 +175,24 @@ def generate_report_pdf(report: dict) -> bytes:
     elements.append(Paragraph("B. Category Analysis", h2_style))
     categories = report.get("categories") or []
     if categories:
-        cat_rows = [["Category", "Messages", "Share", "Explanation"]]
+        cat_rows = [["Category", "Messages", "Share", "Avg. Conf.", "Review", "Explanation"]]
         for c in categories:
+            avg_conf = (
+                f"{round(float(c['avg_confidence']) * 100)}%"
+                if c.get("avg_confidence") is not None
+                else "-"
+            )
             cat_rows.append(
                 [
                     Paragraph(escape(str(c["category"]).replace("_", " ").title()), cell_style),
                     str(c["count"]),
                     f"{c['percentage']}%",
+                    avg_conf,
+                    str(c.get("review_count", 0)),
                     Paragraph(escape(str(c["explanation"])), cell_style),
                 ]
             )
-        cat_widths = [1.5 * inch, 0.8 * inch, 0.7 * inch, 4.0 * inch]
+        cat_widths = [1.35 * inch, 0.7 * inch, 0.6 * inch, 0.75 * inch, 0.6 * inch, 3.0 * inch]
         elements.append(_styled_table(cat_rows, col_widths=cat_widths))
     else:
         elements.append(Paragraph("No classified messages available for this report.", body_style))

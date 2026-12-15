@@ -100,17 +100,15 @@ def _record_analysis_failure(db, job_pk: uuid.UUID | None, exc: Exception) -> No
 
 def execute_cleanup_job(plan_id: str, *, gmail=None) -> None:
     """Execute an approved cleanup plan against Gmail (or an injected client)."""
-    import uuid
-
     settings = get_settings()
     engine, session_factory = create_engine_and_sessionmaker(
         settings.normalized_database_url
     )
     db = session_factory()
+    plan_pk: uuid.UUID | None = None
     try:
         plan_pk = uuid.UUID(str(plan_id))
         if gmail is None:
-            from app.cleanup.service import approve_plan  # noqa: F401 - contract ref
             from app.models import CleanupPlan
 
             plan = db.get(CleanupPlan, plan_pk)
@@ -127,6 +125,40 @@ def execute_cleanup_job(plan_id: str, *, gmail=None) -> None:
             close = getattr(gmail, "close", None)
             if close is not None:
                 close()
+    except Exception as exc:  # noqa: BLE001 - converted into plan failure state
+        _record_cleanup_failure(db, plan_pk, exc)
+        raise
     finally:
         db.close()
         engine.dispose()
+
+
+def _record_cleanup_failure(db, plan_pk: uuid.UUID | None, exc: Exception) -> None:
+    """Mark an APPROVED/EXECUTING plan as FAILED if execution crashes early."""
+    if plan_pk is None:
+        return
+    try:
+        from app.models import CleanupPlan
+        from app.models.enums import CleanupPlanStatus
+
+        db.rollback()
+        plan = db.get(CleanupPlan, plan_pk)
+        if plan is None or plan.status in (
+            CleanupPlanStatus.COMPLETED.value,
+            CleanupPlanStatus.COMPLETED_WITH_FAILURES.value,
+            CleanupPlanStatus.FAILED.value,
+            CleanupPlanStatus.CANCELLED.value,
+        ):
+            return
+        plan.status = CleanupPlanStatus.FAILED.value
+        plan.failure_summary = {
+            "error_type": type(exc).__name__,
+            "message": str(exc)[:300],
+        }
+        plan.completed_at = utcnow()
+        db.commit()
+    except Exception:  # noqa: BLE001 - never mask the original failure
+        logger.exception(
+            "failed to record cleanup failure",
+            extra={"event": "cleanup_failure_record_error", "plan_id": str(plan_pk)},
+        )

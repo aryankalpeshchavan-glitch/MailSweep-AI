@@ -17,12 +17,16 @@ import type { RecommendationListItem, RiskLevel } from "@/types/api";
 export function RecommendationsPage() {
   const [action, setAction] = useState<string | undefined>();
   const [risk, setRisk] = useState<string | undefined>();
+  const [category, setCategory] = useState<string | undefined>();
+  const [search, setSearch] = useState<string>("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const queryClient = useQueryClient();
 
   const { data, isLoading, isError, refetch } = useRecommendations({
     action,
     risk,
+    category,
+    q: search.trim() || undefined,
     page: 1,
     page_size: 100,
   });
@@ -134,6 +138,14 @@ export function RecommendationsPage() {
 
       {/* Filter bar */}
       <div className="flex flex-wrap items-center gap-3">
+        <input
+          type="search"
+          className="input w-full sm:w-64"
+          placeholder="Search subject or sender…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          aria-label="Search recommendations"
+        />
         <Select
           label="Action"
           value={action}
@@ -145,6 +157,25 @@ export function RecommendationsPage() {
           value={risk}
           onChange={setRisk}
           options={["", "LOW", "MEDIUM", "HIGH"]}
+        />
+        <Select
+          label="Category"
+          value={category}
+          onChange={setCategory}
+          options={[
+            "",
+            "PROMOTIONAL",
+            "NEWSLETTER",
+            "SOCIAL_NOTIFICATION",
+            "AUTOMATED_NOTIFICATION",
+            "RECEIPT",
+            "INVOICE",
+            "IMPORTANT",
+            "TRANSACTIONAL",
+            "PERSONAL",
+            "PROFESSIONAL",
+            "UNCERTAIN",
+          ]}
         />
         <span className="ml-auto self-center text-sm text-neutral-grey-60">
           {formatNumber(totalCount)} pending · {selectedCount} selected

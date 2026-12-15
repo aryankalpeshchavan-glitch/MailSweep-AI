@@ -54,6 +54,9 @@ export const getAnalysisJob = (jobId: string) =>
 export const getActiveAnalysis = () =>
   apiFetch<AnalysisActiveResponse>("/api/analysis/active");
 
+export const cancelAnalysisJob = (jobId: string) =>
+  apiFetch<AnalysisJob>(`/api/analysis/jobs/${jobId}/cancel`, { method: "POST" });
+
 // ---------------------------------------------------------------- mailbox
 export const getMailboxSummary = () => apiFetch<MailboxSummary>("/api/mailbox/summary");
 
@@ -62,6 +65,7 @@ export interface RecommendationListParams {
   action?: string;
   risk?: string;
   category?: string;
+  q?: string;
   page?: number;
   page_size?: number;
 }

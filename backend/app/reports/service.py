@@ -32,6 +32,7 @@ _CATEGORY_EXPLANATIONS: dict[str, str] = {
     "RECEIPT": "Purchase confirmations and payment receipts (protected by default).",
     "INVOICE": "Invoices, billing statements, and tax documents (protected by default).",
     "IMPORTANT": "Security alerts, verification codes, and account-critical notices (protected).",
+    "TRANSACTIONAL": "Shipping, delivery, booking, and appointment confirmations (protected).",
     "PERSONAL": "Direct personal correspondence.",
     "PROFESSIONAL": "Work and business correspondence.",
     "UNCERTAIN": "Messages without strong deterministic signals; routed to human review.",
@@ -102,16 +103,22 @@ def build_analysis_report(
         or 0
     )
 
-    # Category distribution
+    # Category distribution with avg confidence and review counts
     cat_rows = (
-        db.query(Classification.category, func.count(Classification.id))
+        db.query(
+            Classification.category,
+            func.count(Classification.id),
+            func.avg(Classification.confidence),
+            func.sum(case((Recommendation.action == "REVIEW", 1), else_=0)),
+        )
         .join(EmailMessage, EmailMessage.id == Classification.message_id)
+        .outerjoin(Recommendation, Recommendation.message_id == EmailMessage.id)
         .filter(EmailMessage.mailbox_id == mailbox.id)
         .group_by(Classification.category)
         .order_by(func.count(Classification.id).desc())
         .all()
     )
-    total_classified_db = sum(c for _, c in cat_rows)
+    total_classified_db = sum(c for _, c, _, _ in cat_rows)
     categories = [
         {
             "category": str(cat),
@@ -119,9 +126,11 @@ def build_analysis_report(
             "percentage": (
                 round((cnt / total_classified_db) * 100, 1) if total_classified_db else 0.0
             ),
+            "avg_confidence": round(float(avg_conf), 2) if avg_conf is not None else None,
+            "review_count": int(rev_cnt or 0),
             "explanation": _CATEGORY_EXPLANATIONS.get(str(cat), "Classified email category."),
         }
-        for cat, cnt in cat_rows
+        for cat, cnt, avg_conf, rev_cnt in cat_rows
     ]
 
     # Top senders
@@ -302,6 +311,26 @@ def build_analysis_report(
         .scalar()
         or 0
     )
+    previewed_count = (
+        db.query(func.count(CleanupPlanItem.id))
+        .join(CleanupPlan, CleanupPlan.id == CleanupPlanItem.plan_id)
+        .filter(
+            CleanupPlan.mailbox_id == mailbox.id,
+            CleanupPlan.status == "PENDING_APPROVAL",
+        )
+        .scalar()
+        or 0
+    )
+    approved_count = (
+        db.query(func.count(CleanupPlanItem.id))
+        .join(CleanupPlan, CleanupPlan.id == CleanupPlanItem.plan_id)
+        .filter(
+            CleanupPlan.mailbox_id == mailbox.id,
+            CleanupPlan.status.in_(["APPROVED", "EXECUTING"]),
+        )
+        .scalar()
+        or 0
+    )
     trashed_count = (
         db.query(func.count(CleanupPlanItem.id))
         .join(CleanupPlan, CleanupPlan.id == CleanupPlanItem.plan_id)
@@ -312,6 +341,23 @@ def build_analysis_report(
         .scalar()
         or 0
     )
+    failed_count = (
+        db.query(func.count(CleanupPlanItem.id))
+        .join(CleanupPlan, CleanupPlan.id == CleanupPlanItem.plan_id)
+        .filter(
+            CleanupPlan.mailbox_id == mailbox.id,
+            CleanupPlanItem.item_status == CleanupPlanItemStatus.FAILED.value,
+        )
+        .scalar()
+        or 0
+    )
+    attachment_count = (
+        db.query(func.count(EmailMessage.id))
+        .filter(EmailMessage.mailbox_id == mailbox.id, EmailMessage.has_attachments.is_(True))
+        .scalar()
+        or 0
+    )
+    cat_count_map = {c["category"]: c["count"] for c in categories}
 
     discovered = job.messages_total if job.messages_total is not None else total_cached
     retrieved = job.messages_retrieved if job.messages_retrieved else total_cached
@@ -346,11 +392,26 @@ def build_analysis_report(
             },
             "executed_actions": {
                 "total_cleanup_plans": int(total_plans),
+                "suggested_count": int(trash_count),
+                "previewed_count": int(previewed_count),
+                "approved_count": int(approved_count),
                 "messages_trashed": int(trashed_count),
+                "failed_count": int(failed_count),
                 "any_action_executed": trashed_count > 0,
             },
             "group_opportunities": group_opportunities,
             "sample_recommendations": sample_recommendations,
+        },
+        "mailbox_intelligence": {
+            "automated_volume": cat_count_map.get("AUTOMATED_NOTIFICATION", 0),
+            "newsletter_volume": cat_count_map.get("NEWSLETTER", 0),
+            "promotional_volume": cat_count_map.get("PROMOTIONAL", 0),
+            "transactional_volume": (
+                cat_count_map.get("TRANSACTIONAL", 0)
+                + cat_count_map.get("RECEIPT", 0)
+                + cat_count_map.get("INVOICE", 0)
+            ),
+            "attachment_messages": int(attachment_count),
         },
         "risk_analysis": {
             "low_risk_count": risk_map.get("LOW", 0),
@@ -422,11 +483,22 @@ def _empty_report(job: AnalysisJob, mailbox_email: str) -> dict:
             },
             "executed_actions": {
                 "total_cleanup_plans": 0,
+                "suggested_count": 0,
+                "previewed_count": 0,
+                "approved_count": 0,
                 "messages_trashed": 0,
+                "failed_count": 0,
                 "any_action_executed": False,
             },
             "group_opportunities": [],
             "sample_recommendations": [],
+        },
+        "mailbox_intelligence": {
+            "automated_volume": 0,
+            "newsletter_volume": 0,
+            "promotional_volume": 0,
+            "transactional_volume": 0,
+            "attachment_messages": 0,
         },
         "risk_analysis": {
             "low_risk_count": 0,

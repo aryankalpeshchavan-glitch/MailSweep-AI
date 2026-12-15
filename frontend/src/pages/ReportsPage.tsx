@@ -212,18 +212,30 @@ function ReportContent({ report }: { report: AnalysisReport }) {
         </DataPanel>
 
         <DataPanel label="Actions actually executed on Gmail">
-          <div className="grid grid-cols-2 gap-4 text-center">
+          <div className="grid grid-cols-2 gap-4 text-center sm:grid-cols-4">
             <div>
-              <p className="text-2xl font-semibold text-slate-900">
-                {formatNumber(execActions.messages_trashed)}
+              <p className="text-xl font-semibold text-slate-900">
+                {formatNumber(execActions.suggested_count ?? recActions.move_to_trash)}
               </p>
-              <p className="data-label mt-1">Messages moved to Trash</p>
+              <p className="data-label mt-1">Suggested</p>
             </div>
             <div>
-              <p className="text-2xl font-semibold text-slate-900">
-                {formatNumber(execActions.total_cleanup_plans)}
+              <p className="text-xl font-semibold text-slate-900">
+                {formatNumber(execActions.previewed_count ?? 0)}
               </p>
-              <p className="data-label mt-1">Cleanup plans created</p>
+              <p className="data-label mt-1">Previewed</p>
+            </div>
+            <div>
+              <p className="text-xl font-semibold text-slate-900">
+                {formatNumber(execActions.messages_trashed)}
+              </p>
+              <p className="data-label mt-1">Moved to Trash</p>
+            </div>
+            <div>
+              <p className="text-xl font-semibold text-amber-700">
+                {formatNumber(execActions.failed_count ?? 0)}
+              </p>
+              <p className="data-label mt-1">Failed</p>
             </div>
           </div>
           <p className="mt-4 text-xs text-slate-600">{summary.execution_status_summary}</p>
@@ -242,6 +254,8 @@ function ReportContent({ report }: { report: AnalysisReport }) {
                   <th className="py-2 pr-4">Category</th>
                   <th className="py-2 pr-4">Count</th>
                   <th className="py-2 pr-4">Share</th>
+                  <th className="py-2 pr-4">Avg. Conf.</th>
+                  <th className="py-2 pr-4">Review</th>
                   <th className="py-2">Explanation</th>
                 </tr>
               </thead>
@@ -253,6 +267,10 @@ function ReportContent({ report }: { report: AnalysisReport }) {
                     </td>
                     <td className="py-2.5 pr-4 font-mono">{formatNumber(cat.count)}</td>
                     <td className="py-2.5 pr-4 font-mono">{cat.percentage}%</td>
+                    <td className="py-2.5 pr-4 font-mono">
+                      {cat.avg_confidence != null ? formatPercent(cat.avg_confidence) : "—"}
+                    </td>
+                    <td className="py-2.5 pr-4 font-mono">{formatNumber(cat.review_count ?? 0)}</td>
                     <td className="py-2.5 text-slate-600">{cat.explanation}</td>
                   </tr>
                 ))}

@@ -302,6 +302,8 @@ export interface AnalysisReport {
     category: string;
     count: number;
     percentage: number;
+    avg_confidence?: number | null;
+    review_count?: number;
     explanation: string;
   }>;
   sender_intelligence: {
@@ -337,7 +339,11 @@ export interface AnalysisReport {
     };
     executed_actions: {
       total_cleanup_plans: number;
+      suggested_count?: number;
+      previewed_count?: number;
+      approved_count?: number;
       messages_trashed: number;
+      failed_count?: number;
       any_action_executed: boolean;
     };
     group_opportunities: Array<{
@@ -357,6 +363,13 @@ export interface AnalysisReport {
       risk: RiskLevel;
       reasons: ReasonItem[];
     }>;
+  };
+  mailbox_intelligence?: {
+    automated_volume: number;
+    newsletter_volume: number;
+    promotional_volume: number;
+    transactional_volume: number;
+    attachment_messages: number;
   };
   risk_analysis: {
     low_risk_count: number;

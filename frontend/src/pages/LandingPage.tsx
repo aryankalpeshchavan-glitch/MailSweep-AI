@@ -106,11 +106,11 @@ export function LandingPage() {
               <span>Metadata-only Gmail intelligence</span>
             </div>
             <h1 className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
-              Take control of your inbox.
+              Your inbox, understood.
             </h1>
             <p className="mt-5 text-lg leading-relaxed text-slate-600">
-              Understand your email, identify unnecessary clutter and make informed cleanup
-              decisions with transparent, explainable recommendations.
+              Turn email clutter into clear insights. Understand your mailbox, discover unnecessary
+              accumulation and review safe, explainable cleanup recommendations.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               {isAuthenticated ? (
@@ -122,8 +122,8 @@ export function LandingPage() {
                   Connect Gmail
                 </a>
               )}
-              <a href="#how-it-works" className="btn btn-secondary px-5 py-2.5">
-                Explore how it works
+              <a href="#product" className="btn btn-secondary px-5 py-2.5">
+                Explore the platform
               </a>
             </div>
             <p className="mt-4 text-xs text-slate-500">

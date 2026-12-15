@@ -28,6 +28,11 @@ _SECURITY_IMPORTANT_TERMS = (
     "security alert", "password reset", "sign-in attempt", "login alert",
     "account suspended",
 )
+_TRANSACTIONAL_TERMS = (
+    "shipping confirmation", "tracking number", "delivery update", "out for delivery",
+    "appointment reminder", "flight confirmation", "reservation confirmation",
+    "booking confirmation", "itinerary",
+)
 _NO_REPLY_LOCAL_PARTS = ("no-reply", "noreply", "donotreply", "no_reply")
 _NEWSLETTER_LOCAL_PARTS = ("newsletter", "digest", "editorial")
 _PROMO_LOCAL_PARTS = ("marketing", "promo", "promotions", "deals", "offers")
@@ -49,6 +54,7 @@ _CATEGORY_RISK = {
     "RECEIPT": "HIGH",
     "INVOICE": "HIGH",
     "IMPORTANT": "HIGH",
+    "TRANSACTIONAL": "HIGH",
     "PERSONAL": "HIGH",
     "PROFESSIONAL": "MEDIUM",
     "UNCERTAIN": "MEDIUM",
@@ -128,6 +134,14 @@ def _apply_subject_heuristics(meta: GmailMessageMeta, result: ClassificationResu
         _set(result, "INVOICE", 0.82, "subject_invoice_terms", "References invoices/billing.")
     elif any(term in subject for term in _RECEIPT_TERMS) or "payment" in subject:
         _set(result, "RECEIPT", 0.80, "subject_financial_terms", "References receipts/payments.")
+    elif any(term in subject for term in _TRANSACTIONAL_TERMS):
+        _set(
+            result,
+            "TRANSACTIONAL",
+            0.84,
+            "subject_transactional_terms",
+            "Transactional shipping, booking, or appointment notice.",
+        )
     elif any(term in subject for term in _NEWSLETTER_TERMS):
         _set(result, "NEWSLETTER", 0.80, "subject_newsletter_terms", "Looks like a newsletter.")
     elif any(term in subject for term in _PROMOTIONAL_TERMS):
@@ -185,6 +199,12 @@ def _apply_financial_risk(meta: GmailMessageMeta, result: ClassificationResult) 
         result.add_reason(
             "security_keyword",
             "Mentions account security or verification - treat as sensitive.",
+        )
+    elif any(term in subject for term in _TRANSACTIONAL_TERMS):
+        result.risk = "HIGH"
+        result.add_reason(
+            "transactional_keyword",
+            "Mentions shipping, booking, or appointment details - treat as sensitive.",
         )
 
 

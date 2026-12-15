@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -35,6 +36,7 @@ def list_recommendations(
     action: str | None = Query(None),
     risk: str | None = Query(None),
     category: str | None = Query(None),
+    q: str | None = Query(None, max_length=120),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -49,6 +51,15 @@ def list_recommendations(
         query = query.filter(Recommendation.risk == risk.upper())
     if category:
         query = query.filter(Classification.category == category.upper())
+    if q and q.strip():
+        pattern = f"%{q.strip()}%"
+        query = query.filter(
+            or_(
+                EmailMessage.subject.ilike(pattern),
+                EmailMessage.sender_email.ilike(pattern),
+                EmailMessage.sender_domain.ilike(pattern),
+            )
+        )
 
     total = query.count()
     rows = (
