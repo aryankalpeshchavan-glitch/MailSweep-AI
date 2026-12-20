@@ -9,8 +9,9 @@ human-readable reasons. **Nothing is deleted without your explicit review and
 approval**, and the only destructive operation is **moving messages to Gmail
 Trash** (recoverable for ~30 days by Gmail itself).
 
-> Status: backend in active development. The frontend will be designed
-> separately (Google Stitch → Next.js) once this API contract stabilizes.
+> Status: the FastAPI backend and React/Vite frontend are both present and in
+> active development. The frontend lives in `frontend/` and uses the API through
+> same-origin `/api` requests.
 
 ---
 
@@ -25,7 +26,7 @@ Trash** (recoverable for ~30 days by Gmail itself).
 ## Architecture
 
 ```
-Browser (future frontend)
+React + Vite browser frontend
       │  HTTPS · HttpOnly session cookie · CORS allowlist
       ▼
 FastAPI ───────────────► PostgreSQL
@@ -78,6 +79,7 @@ Full rationale: [docs/ENGINEERING_PLAN.md](docs/ENGINEERING_PLAN.md).
 
 | Layer | Choice | Why |
 |---|---|---|
+| Frontend | React 18 + TypeScript + Vite | Typed, fast browser application |
 | Language | Python 3.12+ | Ecosystem, readability |
 | API | FastAPI + Pydantic v2 | Typed contracts, OpenAPI for free |
 | ORM/DB | SQLAlchemy 2.0 + Alembic + PostgreSQL | Mature, migration-safe |
@@ -127,6 +129,26 @@ inline). With Docker: `docker compose up -d postgres redis`.
 Schema changes via Alembic (`alembic revision --autogenerate`), never by hand
 in production.
 
+## Frontend development
+
+The browser application is in `frontend/`. In a separate terminal:
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Vite serves the frontend at `http://localhost:5173` and proxies `/api`
+requests to the local FastAPI server on port 8000. Useful checks:
+
+```powershell
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
 ## Running Tests
 
 ```powershell
@@ -148,7 +170,7 @@ docker compose exec api alembic upgrade head
 ## API Documentation
 
 - Interactive: `http://localhost:8000/docs`
-- Contract for the future frontend: [docs/API_CONTRACT.md](docs/API_CONTRACT.md)
+- API contract used by the frontend: [docs/API_CONTRACT.md](docs/API_CONTRACT.md)
 
 ## Security & Privacy
 
