@@ -1,7 +1,7 @@
 # Engineering Plan & Architecture Decisions
 
-Living document. Each section states *what*, *why*, and rejected alternatives.
-ADRs live beside this file (`docs/ADR-*.md`).
+Living document. Each section states what, why, and rejected alternatives.
+ADRs live beside this file (docs/ADR-*.md).
 
 ## Goals
 
@@ -36,7 +36,7 @@ These are deliberately different axes:
 | ADR | Decision | Why / rejected alternative |
 |---|---|---|
 | 0001 | Sync SQLAlchemy everywhere | Celery workers are sync; async adds greenlet/session complexity with no throughput need at this scale. FastAPI runs sync handlers on a threadpool. Rejected: async ORM. |
-| 0002 | `pg8000` driver | Pure Python ⇒ zero wheel/build risk on Windows + Python 3.14 today. Performance gap irrelevant here. Swap path documented. |
+| 0002 | pg8000 driver | Pure Python ⇒ zero wheel/build risk on Windows + Python 3.14 today. Performance gap irrelevant here. Swap path documented. |
 | 0003 | Opaque DB-backed sessions, HttpOnly cookie; CSRF = SameSite=Lax + Origin allowlist on unsafe methods | Revocable instantly (disconnect), no JWT secret rotation, auditable. Rejected: JWT-in-localStorage (XSS-prone), double-submit tokens (extra state). |
 | 0004 | Scopes: openid/email/profile + gmail.modify | See docs/ADR-0004-gmail-scopes.md. gmail.modify is required for Trash; narrower read scope exists but write access inherently includes read. |
 | 0005 | Dispatcher abstraction (Celery prod / inline dev+test) | Whole pipeline testable without Redis; Windows-friendly dev. Rejected: requiring Docker for tests. |
@@ -70,8 +70,8 @@ These are deliberately different axes:
 
 ## Environments
 
-`development` (SQLite fallback, inline jobs, verbose errors) · `test`
-(hermetic fixtures, ephemeral SECRET_KEY allowed) · `production` (Postgres +
+development (SQLite fallback, inline jobs, verbose errors) · test
+(hermetic fixtures, ephemeral SECRET_KEY allowed) · production (Postgres +
 Redis required, secure cookies forced, fail-fast config validation, generic
 error envelopes).
 
@@ -79,5 +79,22 @@ error envelopes).
 
 Render recommended: managed Postgres + Redis, separate web + worker services,
 HTTPS + custom domains included, generous free tier for portfolio scale,
-GitHub auto-deploy. Blueprint committed as `render.yaml`. Alternatives
+GitHub auto-deploy. Blueprint committed as render.yaml. Alternatives
 (Railway, Fly.io) compared in docs when deployment milestone begins.
+
+## Next engineering checkpoints (December 2026)
+
+These are proposed, reviewable slices—not claims that the work is already implemented.
+
+1. **Re-run the safety baseline before changing cleanup behavior.** Run the backend unit/API suite and frontend typecheck, lint, and tests. Keep these guarantees as release blockers: no Gmail mutation during analysis or preview, explicit approval before execution, Trash-only behavior, and an audit record for each attempted message.
+2. **Exercise concurrency and retry boundaries.** Add focused tests for two simultaneous approval/execution requests, a worker retry after a transient Gmail failure, and a retry after process interruption. Assert that an already-trashed message is not executed twice and uncertain outcomes are surfaced for review rather than silently retried.
+3. **Verify Gmail quota handling end-to-end.** Test Retry-After, bounded exponential backoff, maximum retry exhaustion, and cancellation while a job is waiting. Use a fake Gmail transport; CI must never call a real mailbox.
+4. **Keep the user-facing contract aligned.** For every new backend response field or state, update API types and affected frontend tests in the same change. Preserve accessible loading, empty, error, and confirmation states.
+5. **Document evidence with each slice.** Record exact commands and outcomes in the PR/commit description. A green unit suite does not replace a manual OAuth/deployment check; deployment work must follow docs/DEPLOYMENT_CHECKLIST.md.
+
+### Working verification commands
+
+From backend/: ruff check app tests and pytest -q.
+From frontend/: npm run typecheck, npm run lint, and the test script declared in frontend/package.json.
+
+Do not weaken a safety assertion merely to make a test pass. If behavior cannot be verified with a fake provider, split the provider boundary first.
